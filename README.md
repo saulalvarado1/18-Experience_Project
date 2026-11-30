@@ -24,8 +24,12 @@ Sistema integral de gestión para la agencia de viajes y operador turístico **1
 
 ```bash
 # Iniciar contenedores en segundo plano
-docker compose up -d
+docker compose up -d --build
 
 # Acceder al sistema
 http://localhost:8000
 ```
+
+## Lista de espera de salidas
+
+Desde **Salidas**, abre **Lista de espera** en la salida correspondiente e inscribe al cliente con el número de pasajeros. El sistema muestra un aviso a Counter y Gerencia cuando hay cupos para el primer grupo que pueda atenderse, según el orden de inscripción. Desde **Ver grupos con cupo** se puede emitir la cotización. Los cupos se confirman al generar la reserva.

@@ -6,6 +6,7 @@ use App\Modules\Seguridad\Controllers\DashboardController;
 use App\Modules\Seguridad\Controllers\UsuarioController;
 use App\Modules\Clientes\Controllers\ClienteController;
 use App\Modules\Catalogo\Controllers\DestinoController;
+use App\Modules\Catalogo\Controllers\ListaEsperaController;
 use App\Modules\Catalogo\Controllers\ProductoController;
 use App\Modules\Catalogo\Controllers\SalidaController;
 use App\Modules\Ventas\Controllers\CotizacionController;
@@ -74,6 +75,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/salidas/{id}/editar', [SalidaController::class, 'editar'])->name('salidas.editar');
         Route::post('/salidas/{id}/capacidad', [SalidaController::class, 'cambiarCapacidad'])->name('salidas.capacidad');
         Route::post('/salidas/{id}/cancelar', [SalidaController::class, 'cancelar'])->name('salidas.cancelar');
+
+        Route::get('/salidas/lista-espera', [ListaEsperaController::class, 'index'])->name('lista-espera.index');
+        Route::get('/salidas/lista-espera/avisos', [ListaEsperaController::class, 'avisos'])->name('lista-espera.avisos');
+        Route::post('/salidas/{salida}/lista-espera', [ListaEsperaController::class, 'store'])->name('lista-espera.store');
+        Route::post('/salidas/lista-espera/{espera}/retirar', [ListaEsperaController::class, 'retirar'])->name('lista-espera.retirar');
+        Route::post('/salidas/lista-espera/{espera}/cotizar', [ListaEsperaController::class, 'cotizar'])->name('lista-espera.cotizar');
 
         // Cotizaciones (CU15, CU16, CU17)
         Route::get('/cotizaciones', [CotizacionController::class, 'index'])->name('cotizaciones.index');
