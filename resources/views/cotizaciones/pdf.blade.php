@@ -151,6 +151,7 @@
                     <div class="doc-title">COTIZACIÓN TURÍSTICA</div>
                     <div class="doc-codigo">{{ $cotizacion->codigo }}</div>
                     <div style="font-size: 9px; color: #666; margin-top: 3px;">
+                        Estado: {{ str_replace('_', ' ', $cotizacion->estado) }}<br>
                         Emisión: {{ $cotizacion->fecha_cotizacion ? $cotizacion->fecha_cotizacion->format('d/m/Y') : date('d/m/Y') }}
                     </div>
                 </div>
@@ -228,7 +229,7 @@
         <strong>Condiciones Comerciales y de Reserva:</strong>
         <ul style="margin: 4px 0 0 16px; padding: 0;">
             <li>Los precios están expresados en Soles (PEN) e incluyen impuestos de ley.</li>
-            <li>Para confirmar su reserva se requiere un anticipo mínimo del 50% del valor total (RN05).</li>
+            <li>El anticipo se calcula según las condiciones de cada producto. En tours locales es de al menos el 50 %.</li>
             <li>Los pagos por transferencia, depósito, Yape o Plin requieren validación por nuestro dpto. de Contabilidad.</li>
             <li>Esta cotización no reserva cupos de forma automática; la disponibilidad se asegura al validar el anticipo y emitir la reserva.</li>
         </ul>

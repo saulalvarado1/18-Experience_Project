@@ -173,15 +173,23 @@ class CotizacionController extends Controller
         $cotizacion = $this->cotizacionService->obtenerPorId((int) $id);
 
         $usuario = Auth::user();
-        if ($usuario && $usuario->tieneRol('CLIENTE')) {
+        $esCliente = $usuario?->tieneRol('CLIENTE');
+        if ($esCliente) {
             $cliente = $usuario->cliente;
             if (!$cliente || (int) $cotizacion->id_cliente !== (int) $cliente->id_cliente) {
                 abort(403, 'No tiene permisos suficientes para acceder a esta cotización.');
             }
         }
 
-        $pdf = $this->cotizacionService->generarPdf((int) $id);
+        try {
+            $pdf = $this->cotizacionService->generarPdf((int) $id);
 
-        return $pdf->download("Cotizacion_{$cotizacion->codigo}.pdf");
+            return $pdf->download("Cotizacion_{$cotizacion->codigo}.pdf");
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->route($esCliente ? 'portal.cotizaciones' : 'cotizaciones.index')
+                ->with('error', 'No se pudo generar el PDF.');
+        }
     }
 }
