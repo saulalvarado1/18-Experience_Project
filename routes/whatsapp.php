@@ -6,6 +6,9 @@ use App\Modules\WhatsApp\Controllers\WhatsAppSettingsController;
 use App\Modules\WhatsApp\Controllers\WhatsAppTemplateController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('contacto/whatsapp', [WhatsAppActionController::class, 'publicPreview'])->middleware('throttle:15,1')->name('whatsapp.public');
+Route::post('contacto/whatsapp/accion', [WhatsAppActionController::class, 'publicAction'])->middleware('throttle:15,1')->name('whatsapp.public.action');
+
 Route::get('whatsapp/saldos', [WhatsAppActionController::class, 'balance'])
     ->middleware(['auth', 'rol:GERENTE,COUNTER,CONTABILIDAD', 'throttle:30,1'])->name('whatsapp.balance');
 

@@ -379,6 +379,9 @@
 
     <!-- Contenido Dinámico de la Página -->
     <main class="p-4 flex-grow-1">
+        @if(config('whatsapp.enabled') && config('whatsapp.test_mode') && auth()->check() && auth()->user()->tieneRol('GERENTE', 'COUNTER', 'CONTABILIDAD'))
+            <div class="alert alert-warning py-2 small" role="status">WhatsApp en modo de pruebas: mensajes ficticios y destinatario técnico. Sin envíos automáticos.</div>
+        @endif
         <div class="flash-stack">
             @foreach ([
                 'success' => ['alert-success', 'bi-check-circle-fill'],
@@ -529,5 +532,6 @@
 })();
 </script>
 @yield('scripts')
+@include('whatsapp.floating')
 </body>
 </html>

@@ -7,10 +7,10 @@ use App\Modules\WhatsApp\Models\WhatsAppActivityLog;
 
 class WhatsAppAudit
 {
-    public function record(Usuario $user, string $action, string $type, ?string $entity = null, ?int $id = null, ?string $phone = null): void
+    public function record(?Usuario $user, string $action, string $type, ?string $entity = null, ?int $id = null, ?string $phone = null): void
     {
         WhatsAppActivityLog::create([
-            'id_usuario' => $user->id_usuario, 'rol' => $user->rol->nombre,
+            'id_usuario' => $user?->id_usuario, 'rol' => $user?->rol->nombre ?? 'VISITANTE',
             'tipo' => $type, 'entidad' => $entity, 'id_entidad' => $id,
             'plantilla' => array_key_exists($type, WhatsAppDefaults::templates()) ? $type : null,
             'proveedor' => 'click_to_chat', 'modo_prueba' => (bool) config('whatsapp.test_mode'),

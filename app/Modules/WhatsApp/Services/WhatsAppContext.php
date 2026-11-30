@@ -23,9 +23,14 @@ class WhatsAppContext
         'consulta_reserva' => 'reserva', 'voucher_cliente' => 'reserva', 'itinerario_cliente' => 'reserva',
     ];
 
-    public function resolve(Usuario $user, string $type, ?string $entity, ?int $id): ?Model
+    public function resolve(?Usuario $user, string $type, ?string $entity, ?int $id): ?Model
     {
         abort_unless(array_key_exists($type, self::ENTITIES) && self::ENTITIES[$type] === $entity, 404);
+        if (! $user) {
+            abort_unless($type === 'atencion' && $entity === null && $id === null, 403);
+
+            return null;
+        }
         $record = match ($entity) {
             'pago' => Pago::with(['cotizacion.cliente.persona', 'cotizacion.detalles.producto.destinos', 'cotizacion.detalles.salida', 'cotizacion.reserva'])->findOrFail($id),
             'producto' => ProductoTuristico::findOrFail($id),

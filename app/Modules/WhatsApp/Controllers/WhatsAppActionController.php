@@ -12,6 +12,16 @@ use InvalidArgumentException;
 
 class WhatsAppActionController extends Controller
 {
+    public function publicPreview(Request $request, WhatsAppService $service, WhatsAppAudit $audit)
+    {
+        return $this->preview($request, $service, $audit, 'atencion');
+    }
+
+    public function publicAction(Request $request, WhatsAppService $service, WhatsAppAudit $audit)
+    {
+        return $this->action($request, $service, $audit, 'atencion');
+    }
+
     public function balance(Request $request)
     {
         $data = $request->validate(['id_cotizacion' => 'required|integer|min:1', 'tipo' => 'required|in:pago_pendiente,regularizacion']);

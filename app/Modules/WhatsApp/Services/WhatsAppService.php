@@ -11,7 +11,7 @@ class WhatsAppService
 {
     public function __construct(private WhatsAppSettings $settings, private WhatsAppContext $context, private WhatsAppTemplateRenderer $renderer, private WhatsAppRecipientResolver $recipients, private WhatsAppProviderInterface $provider) {}
 
-    public function prepare(Usuario $user, string $type, ?string $entity, ?int $id): array
+    public function prepare(?Usuario $user, string $type, ?string $entity, ?int $id): array
     {
         $settings = $this->settings->assertEnabled();
         $record = $this->context->resolve($user, $type, $entity, $id);

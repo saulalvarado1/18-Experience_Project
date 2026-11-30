@@ -3,6 +3,7 @@
 namespace App\Modules\WhatsApp\Services;
 
 use App\Modules\WhatsApp\Models\WhatsAppSetting;
+use App\Modules\WhatsApp\Models\WhatsAppTemplate;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -56,6 +57,18 @@ class WhatsAppSettings
         $days = [1 => 'lun', 2 => 'mar', 3 => 'mié', 4 => 'jue', 5 => 'vie', 6 => 'sáb', 7 => 'dom'];
 
         return implode(', ', array_map(fn ($day) => $days[$day], $s->dias_laborables ?? [])).' '.substr($s->hora_inicio, 0, 5).'–'.substr($s->hora_fin, 0, 5).' (hora de Perú)';
+    }
+
+    public function actionAvailable(string $type): bool
+    {
+        // Un único inventario por petición, incluso en tablas con muchas acciones.
+        $request = request();
+        if (! $request->attributes->has('whatsapp_actions')) {
+            $enabled = $this->available();
+            $request->attributes->set('whatsapp_actions', $enabled ? WhatsAppTemplate::where('activo', true)->pluck('codigo')->all() : []);
+        }
+
+        return in_array($type, $request->attributes->get('whatsapp_actions'), true);
     }
 
     public function isOpen(WhatsAppSetting $s): bool

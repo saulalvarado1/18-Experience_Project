@@ -10,13 +10,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class WhatsAppRecipientResolver
 {
-    public function resolve(Usuario $user, ?Model $record, WhatsAppSetting $settings): string
+    public function resolve(?Usuario $user, ?Model $record, WhatsAppSetting $settings): string
     {
         $normalizer = new WhatsAppPhoneNormalizer;
         if (config('whatsapp.test_mode')) {
             return $normalizer->normalize(config('whatsapp.test_number'));
         }
-        if ($user->tieneRol('CLIENTE') || ! $record || $record instanceof ProductoTuristico) {
+        if ($user?->tieneRol('CLIENTE') || ! $record || $record instanceof ProductoTuristico) {
             return $normalizer->normalize($settings->numero_comercial ?: config('whatsapp.business_number'));
         }
         $quote = $record instanceof Cotizacion ? $record : $record->cotizacion;

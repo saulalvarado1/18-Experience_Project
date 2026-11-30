@@ -1,7 +1,8 @@
-@extends('layouts.app')
+@extends(auth()->check() ? 'layouts.app' : 'layouts.guest')
 @section('title', 'Vista previa de WhatsApp')
 @section('page_title', 'Vista previa de WhatsApp')
 @section('content')
+<div @guest class="card border-0 shadow-sm p-3 p-md-4 w-100" style="max-width:1100px" @endguest>
 <h2 class="fw-bold text-dark mb-1">{{ $preview['title'] }}</h2>
 <p class="text-muted">Revisa el mensaje antes de abrir WhatsApp. El envío requiere tu intervención en WhatsApp.</p>
 @if($preview['test'])<div class="alert alert-warning"><strong>Modo de pruebas</strong>: contenido ficticio y destinatario técnico autorizado.</div>@endif
@@ -16,7 +17,7 @@
                 <a class="btn btn-outline-secondary mb-3" href="{{ $preview['type'] === 'cotizacion' ? route('cotizaciones.pdf', $preview['id']) : route('whatsapp.document', $preview['id']) }}">Descargar PDF autorizado</a>
             @else <p class="text-muted">Las descargas de documentos reales están deshabilitadas en esta prueba.</p> @endif
         @endif
-        <form method="POST" action="{{ route('whatsapp.action', [$preview['type'], $preview['entity'], $preview['id']]) }}" id="wa-action" target="_blank" rel="noopener noreferrer">
+        <form method="POST" action="{{ auth()->check() ? route('whatsapp.action', [$preview['type'], $preview['entity'], $preview['id']]) : route('whatsapp.public.action') }}" id="wa-action" target="_blank" rel="noopener noreferrer">
             @csrf
             <input type="hidden" name="fingerprint" value="{{ $preview['fingerprint'] }}">
             <button name="accion" value="abrir" class="btn btn-success mb-2">Abrir WhatsApp</button>
@@ -42,4 +43,5 @@ document.getElementById('wa-copy').addEventListener('click', async () => {
     } catch (_) { status.textContent = 'No se pudo copiar. Selecciona el mensaje y cópialo manualmente.'; }
 });
 </script>
+</div>
 @endsection

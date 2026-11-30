@@ -2,6 +2,7 @@
 
 @section('title', 'Catálogo de Tours en Tacna — 18 Grados Sur')
 @section('page_title', 'Catálogo de tours')
+@inject('portalWhatsApp', 'App\Modules\WhatsApp\Services\WhatsAppSettings')
 
 @section('styles')
 <style>
@@ -240,12 +241,12 @@
                 </div>
 
                 <!-- Footer con Precio y Acciones -->
-                <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
+                <div class="mt-auto pt-3 border-top d-flex flex-wrap gap-3 justify-content-between align-items-center">
                     <div>
                         <small class="text-muted d-block" style="font-size: .75rem;">Desde, por persona</small>
                         <span class="tour-precio">{{ $simbolo }} {{ number_format($p->precio_base, 2) }}</span>
                     </div>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-outline-secondary btn-sm btn-ver-detalle"
                             data-id="{{ $p->id_producto }}"
                             data-nombre="{{ $p->nombre }}"
@@ -264,6 +265,8 @@
                             title="Ver detalles e itinerario completo">
                             <i class="bi bi-info-circle"></i>
                         </button>
+                        @include('whatsapp.actions', ['waType' => 'consulta_paquete', 'waEntity' => 'producto', 'waId' => $p->id_producto, 'waLabel' => 'Consultar'])
+                        @include('whatsapp.actions', ['waType' => 'solicitar_cotizacion', 'waEntity' => 'producto', 'waId' => $p->id_producto, 'waLabel' => 'Cotizar por WhatsApp'])
                         <button type="button" class="btn btn-primary btn-sm fw-semibold btn-cotizar-tour"
                             data-id="{{ $p->id_producto }}"
                             data-nombre="{{ $p->nombre }}"
@@ -333,6 +336,9 @@
                                 <div><i class="bi bi-truck text-secondary me-1"></i> Movilidad turística autorizada</div>
                             </div>
 
+                            @if($portalWhatsApp->actionAvailable('consulta_paquete'))
+                            <a href="#" id="detalleWhatsApp" class="btn btn-outline-success w-100 mb-2">Consultar este paquete por WhatsApp</a>
+                            @endif
                             <button type="button" class="btn btn-primary w-100 fw-semibold" id="btnCotizarDesdeDetalle">
                                 <i class="bi bi-receipt me-1"></i> Cotizar este tour
                             </button>
@@ -487,6 +493,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (e.target.closest('.btn-cotizar-tour')) return;
 
             tourActualParaCotizar = this;
+            const waDetail = document.getElementById('detalleWhatsApp');
+            if (waDetail) waDetail.href = "{{ route('whatsapp.preview', ['consulta_paquete', 'producto']) }}/" + encodeURIComponent(this.dataset.id);
             document.getElementById('detalleFotoImg').src = this.dataset.foto;
             document.getElementById('modalDetalleTitulo').textContent = this.dataset.nombre;
             document.getElementById('detalleBadge').textContent = this.dataset.codigo;
