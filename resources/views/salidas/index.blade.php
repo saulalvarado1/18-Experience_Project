@@ -104,6 +104,9 @@
                                 </td>
                                 <td class="pe-4 text-end">
                                     <div class="btn-group btn-group-sm">
+                                        <a href="{{ route('asistencia.show', $s->id_salida) }}" class="btn btn-outline-secondary" title="Manifiesto y asistencia" aria-label="Manifiesto y asistencia de la salida {{ $s->id_salida }}">
+                                            <i class="bi bi-person-check"></i>
+                                        </a>
                                         @if (!in_array($s->estado, ['CANCELADA', 'FINALIZADA']))
                                             <a href="{{ route('lista-espera.index', ['salida' => $s->id_salida]) }}" class="btn btn-outline-primary">
                                                 Lista de espera

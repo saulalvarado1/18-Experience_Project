@@ -5,6 +5,7 @@ use App\Modules\Seguridad\Controllers\AuthController;
 use App\Modules\Seguridad\Controllers\DashboardController;
 use App\Modules\Seguridad\Controllers\UsuarioController;
 use App\Modules\Clientes\Controllers\ClienteController;
+use App\Modules\Catalogo\Controllers\AsistenciaController;
 use App\Modules\Catalogo\Controllers\DestinoController;
 use App\Modules\Catalogo\Controllers\ListaEsperaController;
 use App\Modules\Catalogo\Controllers\ReprogramacionController;
@@ -87,6 +88,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/salidas/reprogramaciones/avisos', [ReprogramacionController::class, 'avisos'])->name('reprogramaciones.avisos');
         Route::get('/salidas/reprogramaciones/{reprogramacion}', [ReprogramacionController::class, 'show'])->name('reprogramaciones.show');
         Route::post('/salidas/reprogramaciones/avisos/{aviso}/confirmacion', [ReprogramacionController::class, 'confirmar'])->name('reprogramaciones.confirmar');
+
+        Route::get('/salidas/{salida}/asistencia', [AsistenciaController::class, 'show'])->name('asistencia.show');
+        Route::post('/salidas/{salida}/asistencia/{detalle}/{persona}', [AsistenciaController::class, 'marcar'])
+            ->whereNumber(['detalle', 'persona'])->name('asistencia.marcar');
+        Route::post('/salidas/{salida}/asistencia/cerrar', [AsistenciaController::class, 'cerrar'])->name('asistencia.cerrar');
 
         // Cotizaciones (CU15, CU16, CU17)
         Route::get('/cotizaciones', [CotizacionController::class, 'index'])->name('cotizaciones.index');
