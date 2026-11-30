@@ -1,0 +1,114 @@
+# Evidencias de implementación WhatsApp
+
+Fecha: 30/11/2026 (America/Lima). Rama: `feature/whatsapp-integration`. Base: `9dae6f6`. Commits locales; sin push ni fusión con main.
+
+## Pruebas antes y después
+
+- Antes de cambios: 116 correctas y 4 fallos por GD deshabilitado; después de habilitar GD localmente: **120 correctas / 504 aserciones**.
+- Implementación final: **191 correctas / 795 aserciones**, sin modificar pruebas anteriores.
+- Instalación `whatsapp:install` ejecutada dos veces: exit 0; personalizaciones conservadas por seeder idempotente.
+- `config:cache` + generación + decodificación única: `CACHE_WHATSAPP_OK`; `config:clear` posterior, exit 0.
+- Pint, sintaxis PHP, compilación Blade, rutas y comprobación de espacios: correctos.
+- Navegador local: Unicode legible; botón de copiar mostró «Mensaje copiado; acción registrada»; escritorio 1280 px, móvil 390 px, sin desbordamiento horizontal. Bloque de atención público separado 16 px del formulario. WhatsApp real y dispositivos físicos: pendientes.
+
+La suite se ejecutó en PostgreSQL aislado, con transacciones y rollback en pruebas nuevas. No hubo envíos de WhatsApp ni llamadas a Meta. Las métricas son resultados ejecutados, no estimaciones de cobertura de código.
+
+## Commits de funcionalidad
+
+| Hash | Descripción del commit | Funcionalidades | Archivos creados o modificados | Pruebas verificadas |
+|---|---|---|---|---|
+| `d7a4269` | feat(whatsapp): centralizar teléfonos, proveedores y codificación Unicode segura | Teléfonos, proveedor y Unicode | `.env.example`<br>`app/Modules/WhatsApp/Contracts/WhatsAppProviderInterface.php`<br>`app/Modules/WhatsApp/Providers/ClickToChatProvider.php`<br>`app/Modules/WhatsApp/Providers/WhatsAppCloudApiProvider.php`<br>`app/Modules/WhatsApp/Services/WhatsAppPhoneNormalizer.php`<br>`app/Modules/WhatsApp/Services/WhatsAppTemplateRenderer.php`<br>`app/Modules/WhatsApp/Services/WhatsAppText.php`<br>`config/whatsapp.php`<br>`tests/Unit/WhatsAppCoreTest.php` | 151 correctas / 538 aserciones; exit 0 |
+| `27c610e` | feat(whatsapp): administrar configuración, plantillas e historial protegido | Configuración, plantillas y auditoría | `app/Modules/WhatsApp/Controllers/WhatsAppHistoryController.php`<br>`app/Modules/WhatsApp/Controllers/WhatsAppSettingsController.php`<br>`app/Modules/WhatsApp/Controllers/WhatsAppTemplateController.php`<br>`app/Modules/WhatsApp/Models/WhatsAppActivityLog.php`<br>`app/Modules/WhatsApp/Models/WhatsAppSetting.php`<br>`app/Modules/WhatsApp/Models/WhatsAppTemplate.php`<br>`app/Modules/WhatsApp/Policies/WhatsAppPolicy.php`<br>`app/Modules/WhatsApp/Services/WhatsAppAudit.php`<br>`app/Modules/WhatsApp/Services/WhatsAppDefaults.php`<br>`app/Modules/WhatsApp/Services/WhatsAppSettings.php`<br>`app/Providers/AppServiceProvider.php`<br>`database/schema/pgsql-schema.sql`<br>`database/seeders/WhatsAppSeeder.php`<br>`database/sql/2026_11_30_whatsapp.sql`<br>`resources/views/layouts/app.blade.php`<br>`resources/views/whatsapp/history.blade.php`<br>`resources/views/whatsapp/settings.blade.php`<br>`routes/console.php`<br>`routes/web.php`<br>`routes/whatsapp.php`<br>`tests/Feature/WhatsAppAdministrationTest.php`<br>`tests/WhatsAppTestCase.php` | 158 correctas / 593 aserciones; exit 0 |
+| `4d7e015` | feat(whatsapp): integrar cotizaciones y reservas con vista previa y auditoría | Cotizaciones, reservas, preview y boleto protegido | `app/Modules/PortalCliente/Controllers/PortalClienteController.php`<br>`app/Modules/Ventas/Services/ReservaVoucherService.php`<br>`app/Modules/WhatsApp/Controllers/WhatsAppActionController.php`<br>`app/Modules/WhatsApp/Policies/WhatsAppPolicy.php`<br>`app/Modules/WhatsApp/Services/WhatsAppContext.php`<br>`app/Modules/WhatsApp/Services/WhatsAppDefaults.php`<br>`app/Modules/WhatsApp/Services/WhatsAppRecipientResolver.php`<br>`app/Modules/WhatsApp/Services/WhatsAppService.php`<br>`app/Providers/AppServiceProvider.php`<br>`resources/views/cotizaciones/index.blade.php`<br>`resources/views/reservas/index.blade.php`<br>`resources/views/whatsapp/actions.blade.php`<br>`resources/views/whatsapp/preview.blade.php`<br>`resources/views/whatsapp/settings.blade.php`<br>`routes/whatsapp.php`<br>`tests/Feature/WhatsAppActionsTest.php`<br>`tests/WhatsAppTestCase.php` | 167 correctas / 662 aserciones; exit 0 |
+| `a38a0a3` | feat(whatsapp): comunicar saldos y pagos con validación contable | Saldos, regularización y validación contable | `app/Modules/WhatsApp/Controllers/WhatsAppActionController.php`<br>`app/Modules/WhatsApp/Policies/WhatsAppPolicy.php`<br>`app/Modules/WhatsApp/Services/WhatsAppContext.php`<br>`app/Modules/WhatsApp/Services/WhatsAppFinancialContext.php`<br>`resources/views/pagos/index.blade.php`<br>`routes/whatsapp.php`<br>`tests/Feature/WhatsAppAccountingTest.php` | 172 correctas / 693 aserciones; exit 0 |
+| `51827ae` | feat(whatsapp): integrar atención pública y consultas del portal del cliente | Atención pública y portal responsive | `app/Modules/WhatsApp/Controllers/WhatsAppActionController.php`<br>`app/Modules/WhatsApp/Services/WhatsAppAudit.php`<br>`app/Modules/WhatsApp/Services/WhatsAppContext.php`<br>`app/Modules/WhatsApp/Services/WhatsAppRecipientResolver.php`<br>`app/Modules/WhatsApp/Services/WhatsAppService.php`<br>`app/Modules/WhatsApp/Services/WhatsAppSettings.php`<br>`resources/views/layouts/app.blade.php`<br>`resources/views/layouts/guest.blade.php`<br>`resources/views/portal/cotizaciones.blade.php`<br>`resources/views/portal/reservas.blade.php`<br>`resources/views/portal/tours.blade.php`<br>`resources/views/whatsapp/actions.blade.php`<br>`resources/views/whatsapp/floating.blade.php`<br>`resources/views/whatsapp/preview.blade.php`<br>`routes/whatsapp.php`<br>`tests/Feature/WhatsAppPortalTest.php` | Portal: 6 correctas / 66 aserciones antes del commit; regresión del commit: 178 correctas / 759 aserciones; exit 0 |
+| `f2b5a87` | fix(whatsapp): reforzar codificación, permisos y contratos futuros de Cloud API | Seguridad adicional y contratos Cloud bloqueados | `app/Modules/WhatsApp/Contracts/WhatsAppCloudTransportInterface.php`<br>`app/Modules/WhatsApp/Controllers/WhatsAppHistoryController.php`<br>`app/Modules/WhatsApp/Policies/WhatsAppPolicy.php`<br>`app/Modules/WhatsApp/Providers/WhatsAppCloudApiProvider.php`<br>`app/Modules/WhatsApp/Services/WhatsAppTemplateRenderer.php`<br>`app/Modules/WhatsApp/Services/WhatsAppText.php`<br>`app/Providers/AppServiceProvider.php`<br>`tests/Feature/WhatsAppSecurityTest.php`<br>`tests/Unit/WhatsAppCoreTest.php` | 191 correctas / 795 aserciones; exit 0 |
+
+La documentación y este informe se versionan en un commit posterior. Su hash definitivo puede consultarse con `git log --oneline -15`; no puede incluirse de manera autorreferencial en su propio contenido. La entrega final incluye también ese commit.
+
+## Inventario del código de la integración
+
+Archivos nuevos:
+
+- `app/Modules/Ventas/Services/ReservaVoucherService.php`
+- `app/Modules/WhatsApp/Contracts/WhatsAppCloudTransportInterface.php`
+- `app/Modules/WhatsApp/Contracts/WhatsAppProviderInterface.php`
+- `app/Modules/WhatsApp/Controllers/WhatsAppActionController.php`
+- `app/Modules/WhatsApp/Controllers/WhatsAppHistoryController.php`
+- `app/Modules/WhatsApp/Controllers/WhatsAppSettingsController.php`
+- `app/Modules/WhatsApp/Controllers/WhatsAppTemplateController.php`
+- `app/Modules/WhatsApp/Models/WhatsAppActivityLog.php`
+- `app/Modules/WhatsApp/Models/WhatsAppSetting.php`
+- `app/Modules/WhatsApp/Models/WhatsAppTemplate.php`
+- `app/Modules/WhatsApp/Policies/WhatsAppPolicy.php`
+- `app/Modules/WhatsApp/Providers/ClickToChatProvider.php`
+- `app/Modules/WhatsApp/Providers/WhatsAppCloudApiProvider.php`
+- `app/Modules/WhatsApp/Services/WhatsAppAudit.php`
+- `app/Modules/WhatsApp/Services/WhatsAppContext.php`
+- `app/Modules/WhatsApp/Services/WhatsAppDefaults.php`
+- `app/Modules/WhatsApp/Services/WhatsAppFinancialContext.php`
+- `app/Modules/WhatsApp/Services/WhatsAppPhoneNormalizer.php`
+- `app/Modules/WhatsApp/Services/WhatsAppRecipientResolver.php`
+- `app/Modules/WhatsApp/Services/WhatsAppService.php`
+- `app/Modules/WhatsApp/Services/WhatsAppSettings.php`
+- `app/Modules/WhatsApp/Services/WhatsAppTemplateRenderer.php`
+- `app/Modules/WhatsApp/Services/WhatsAppText.php`
+- `config/whatsapp.php`
+- `database/seeders/WhatsAppSeeder.php`
+- `database/sql/2026_11_30_whatsapp.sql`
+- `resources/views/whatsapp/actions.blade.php`
+- `resources/views/whatsapp/floating.blade.php`
+- `resources/views/whatsapp/history.blade.php`
+- `resources/views/whatsapp/preview.blade.php`
+- `resources/views/whatsapp/settings.blade.php`
+- `routes/whatsapp.php`
+- `tests/Feature/WhatsAppAccountingTest.php`
+- `tests/Feature/WhatsAppActionsTest.php`
+- `tests/Feature/WhatsAppAdministrationTest.php`
+- `tests/Feature/WhatsAppPortalTest.php`
+- `tests/Feature/WhatsAppSecurityTest.php`
+- `tests/Unit/WhatsAppCoreTest.php`
+- `tests/WhatsAppTestCase.php`
+
+Archivos existentes modificados:
+
+- `.env.example`
+- `app/Modules/PortalCliente/Controllers/PortalClienteController.php`
+- `app/Providers/AppServiceProvider.php`
+- `database/schema/pgsql-schema.sql`
+- `resources/views/cotizaciones/index.blade.php`
+- `resources/views/layouts/app.blade.php`
+- `resources/views/layouts/guest.blade.php`
+- `resources/views/pagos/index.blade.php`
+- `resources/views/portal/cotizaciones.blade.php`
+- `resources/views/portal/reservas.blade.php`
+- `resources/views/portal/tours.blade.php`
+- `resources/views/reservas/index.blade.php`
+- `routes/console.php`
+- `routes/web.php`
+
+Este commit documental añade `Documentacion/WHATSAPP.md` y `Documentacion/WHATSAPP_EVIDENCIAS.md`, y actualiza `README.md`.
+
+## Revisión final y publicación
+
+Comprobaciones de cierre:
+
+```powershell
+git status
+git diff --check
+git log --oneline -15
+```
+
+La carpeta local `.agents/` ya estaba sin seguimiento antes del trabajo y permanece fuera de los commits. `.env`, dependencias, caché, scripts temporales y datos de la verificación no se incluyen en Git. No se versionó el documento de instrucciones utilizado.
+
+Comandos para publicar **solo después de autorización del propietario**:
+
+```powershell
+git switch feature/whatsapp-integration
+git status
+git diff --check
+git log --oneline -15
+git push -u origin feature/whatsapp-integration
+```
+
+El comando de push se entrega para ejecución posterior; no se ejecutó. No se propone ninguna fusión automática con main. La matriz WA-01 a WA-15, permisos, rutas, instalación y pruebas exactas están en [WHATSAPP.md](WHATSAPP.md).
