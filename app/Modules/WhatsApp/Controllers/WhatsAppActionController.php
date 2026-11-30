@@ -12,6 +12,13 @@ use InvalidArgumentException;
 
 class WhatsAppActionController extends Controller
 {
+    public function balance(Request $request)
+    {
+        $data = $request->validate(['id_cotizacion' => 'required|integer|min:1', 'tipo' => 'required|in:pago_pendiente,regularizacion']);
+
+        return redirect()->route('whatsapp.preview', [$data['tipo'], 'cotizacion', $data['id_cotizacion']]);
+    }
+
     public function document(Request $request, int $id, WhatsAppContext $context, ReservaVoucherService $pdf)
     {
         abort_if(config('whatsapp.test_mode'), 403, 'No se descargan documentos reales en modo de pruebas.');

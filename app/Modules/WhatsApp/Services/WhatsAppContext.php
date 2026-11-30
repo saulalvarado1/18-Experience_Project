@@ -3,6 +3,7 @@
 namespace App\Modules\WhatsApp\Services;
 
 use App\Modules\Catalogo\Models\ProductoTuristico;
+use App\Modules\Finanzas\Models\Pago;
 use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\Ventas\Models\Cotizacion;
 use App\Modules\Ventas\Models\Reserva;
@@ -14,6 +15,7 @@ use InvalidArgumentException;
 class WhatsAppContext
 {
     public const ENTITIES = [
+        'pago_pendiente' => 'cotizacion', 'regularizacion' => 'cotizacion', 'pago_registrado' => 'pago', 'pago_confirmado' => 'pago',
         'atencion' => null, 'diagnostico' => null,
         'consulta_paquete' => 'producto', 'solicitar_cotizacion' => 'producto',
         'cotizacion' => 'cotizacion', 'seguimiento' => 'cotizacion', 'consulta_cotizacion' => 'cotizacion', 'consulta_pago' => 'cotizacion',
@@ -25,6 +27,7 @@ class WhatsAppContext
     {
         abort_unless(array_key_exists($type, self::ENTITIES) && self::ENTITIES[$type] === $entity, 404);
         $record = match ($entity) {
+            'pago' => Pago::with(['cotizacion.cliente.persona', 'cotizacion.detalles.producto.destinos', 'cotizacion.detalles.salida', 'cotizacion.reserva'])->findOrFail($id),
             'producto' => ProductoTuristico::findOrFail($id),
             'cotizacion' => Cotizacion::with(['cliente.persona', 'detalles.producto.destinos', 'detalles.salida', 'reserva'])->findOrFail($id),
             'reserva' => Reserva::with(['cotizacion.cliente.persona', 'detalles.producto.destinos', 'detalles.salida'])->findOrFail($id),
@@ -38,6 +41,9 @@ class WhatsAppContext
 
     public function validateState(string $type, ?Model $record): void
     {
+        if (in_array($type, WhatsAppFinancialContext::TYPES, true)) {
+            app(WhatsAppFinancialContext::class)->validate($type, $record);
+        }
         if ($record instanceof ProductoTuristico && ! $record->activo) {
             throw new InvalidArgumentException('El paquete no está disponible.');
         }
@@ -93,6 +99,9 @@ class WhatsAppContext
 
     public function values(?Model $record, string $type): array
     {
+        if ($record instanceof Pago) {
+            $record = $record->cotizacion;
+        }
         if (! $record) {
             return [];
         }
@@ -114,6 +123,10 @@ class WhatsAppContext
             'punto_encuentro' => $details->filter(fn ($d) => filled($d->punto_recojo))->map(fn ($d) => $d->producto->nombre.': '.$d->punto_recojo)->implode(' | '),
             'itinerario' => $details->filter(fn ($d) => filled($d->producto->itinerario))->map(fn ($d) => $d->producto->nombre."\n".$d->producto->itinerario)->implode("\n\n"),
         ];
+
+        if (in_array($type, WhatsAppFinancialContext::TYPES, true)) {
+            $values += app(WhatsAppFinancialContext::class)->values($quote);
+        }
 
         return $values;
     }

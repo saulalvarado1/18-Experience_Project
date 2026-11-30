@@ -20,6 +20,12 @@ class WhatsAppPolicy
         if ($type === 'atencion') {
             return $user->tieneRol('GERENTE', 'COUNTER', 'CONTABILIDAD', 'CLIENTE');
         }
+        if ($type === 'pago_confirmado') {
+            return $user->tieneRol('GERENTE', 'CONTABILIDAD');
+        }
+        if (in_array($type, ['pago_pendiente', 'regularizacion', 'pago_registrado'], true)) {
+            return $user->tieneRol('GERENTE', 'COUNTER', 'CONTABILIDAD');
+        }
         if ($record instanceof ProductoTuristico) {
             return $user->tieneRol('GERENTE', 'COUNTER', 'CLIENTE');
         }

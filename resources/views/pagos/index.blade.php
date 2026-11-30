@@ -4,6 +4,16 @@
 @section('page_title', 'Pagos')
 
 @section('content')
+@inject('whatsappSettings', 'App\Modules\WhatsApp\Services\WhatsAppSettings')
+@if($whatsappSettings->available())
+<details class="card border-0 shadow-sm p-3 mb-3"><summary class="fw-semibold">Comunicar saldo por WhatsApp</summary>
+    <form method="GET" action="{{ route('whatsapp.balance') }}" class="row g-2 mt-2">
+        <div class="col-md-6"><label class="form-label" for="wa-cotizacion">Cotización aceptada</label><select name="id_cotizacion" id="wa-cotizacion" class="form-select" required><option value="">Selecciona una cotización</option>@foreach($cotizaciones->where('estado', 'ACEPTADA') as $cot)<option value="{{ $cot->id_cotizacion }}">{{ $cot->codigo }}</option>@endforeach</select></div>
+        <div class="col-md-4"><label class="form-label" for="wa-financiero">Comunicación</label><select id="wa-financiero" name="tipo" class="form-select"><option value="pago_pendiente">Saldo pendiente</option><option value="regularizacion">Regularización</option></select></div>
+        <div class="col-md-2 d-flex align-items-end"><button class="btn btn-outline-success">Vista previa</button></div>
+    </form>
+</details>
+@endif
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h2 class="fw-bold text-dark mb-1">Pagos y validación</h2>
@@ -106,6 +116,11 @@
                         @endif
                     </td>
                     <td class="text-end">
+                        @if($p->estado === 'PENDIENTE_VALIDACION')
+                            @include('whatsapp.actions', ['waType' => 'pago_registrado', 'waEntity' => 'pago', 'waId' => $p->id_pago, 'waLabel' => 'En validación'])
+                        @elseif($p->estado === 'VALIDADO' && auth()->user()->tieneRol('GERENTE', 'CONTABILIDAD'))
+                            @include('whatsapp.actions', ['waType' => 'pago_confirmado', 'waEntity' => 'pago', 'waId' => $p->id_pago, 'waLabel' => 'Pago validado'])
+                        @endif
                         @if($p->estado === 'PENDIENTE_VALIDACION' && in_array(Auth::user()->rol->nombre ?? '', ['GERENTE', 'CONTABILIDAD']))
                         <div class="btn-group">
                             <form action="{{ route('pagos.validar', $p->id_pago) }}" method="POST" class="d-inline">
