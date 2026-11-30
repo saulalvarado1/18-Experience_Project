@@ -219,6 +219,31 @@ class CasosUsoParcialesTest extends TestCase
 
     // ============================== CU04 ==============================
 
+    public function test_cu12_cu13_cu14_rechazan_horarios_invalidos_y_cambios_de_salida_incorrectos()
+    {
+        $salida = $this->salida();
+        $this->actingAs($this->usuario('COUNTER'))->post('/salidas', [
+            'id_producto' => $salida->id_producto,
+            'fecha' => '2026-02-30',
+            'hora' => '08:00',
+            'capacidad' => 17,
+        ])->assertSessionHas('error', 'Formato de fecha u hora inválido.');
+
+        $this->post("/salidas/{$salida->id_salida}/capacidad", [
+            'nueva_capacidad' => $salida->capacidad, 'motivo' => 'Sin cambio',
+        ])->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'debe ser distinta'));
+
+        $this->post("/salidas/{$salida->id_salida}/capacidad", [
+            'nueva_capacidad' => $salida->capacidad + 1, 'motivo' => 'Nuevo vehículo',
+        ])->assertSessionHas('success');
+
+        $salida->update(['estado' => 'FINALIZADA']);
+        $this->post("/salidas/{$salida->id_salida}/cancelar", [
+            'motivo' => 'Prueba',
+        ])->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'FINALIZADA'));
+        $this->assertSame('FINALIZADA', $salida->fresh()->estado);
+    }
+
     public function test_cu04_busca_y_edita_usuarios()
     {
         $gerente = $this->usuario('GERENTE');

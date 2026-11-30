@@ -2,9 +2,11 @@
 
 namespace App\Modules\Catalogo\Services;
 
+use App\Modules\Catalogo\Models\ProductoTuristico;
 use App\Modules\Catalogo\Models\Salida;
 use App\Modules\Seguridad\Models\Auditoria;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class SalidaService
 {
@@ -41,42 +43,19 @@ class SalidaService
      */
     public function editarSalida(int $idSalida, array $datos, int $idUsuario): Salida
     {
-        $fecha = trim((string) ($datos['fecha'] ?? ''));
-        $hora = trim((string) ($datos['hora'] ?? ''));
-        $observacion = trim((string) ($datos['observacion'] ?? ''));
+        $datos = $this->validarHorario($datos);
 
-        if ($fecha === '' || $hora === '') {
-            throw new \InvalidArgumentException('Ingrese la fecha y la hora de la salida.');
-        }
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $hora)) {
-            throw new \InvalidArgumentException('Formato de fecha u hora inválido.');
-        }
-        if (mb_strlen($observacion) > 500) {
-            throw new \InvalidArgumentException('La observación no debe superar 500 caracteres.');
-        }
-
-        return DB::transaction(function () use ($idSalida, $fecha, $hora, $observacion, $idUsuario) {
+        return DB::transaction(function () use ($idSalida, $datos, $idUsuario) {
             $salida = Salida::whereKey($idSalida)->lockForUpdate()->firstOrFail();
 
             if (in_array($salida->estado, ['CANCELADA', 'FINALIZADA'], true)) {
                 throw new \InvalidArgumentException("No se puede editar una salida {$salida->estado}.");
             }
 
-            $horaNormalizada = strlen($hora) === 5 ? "{$hora}:00" : $hora;
-            $duplicada = Salida::where('id_producto', $salida->id_producto)
-                ->where('id_salida', '!=', $salida->id_salida)
-                ->where('fecha', $fecha)
-                ->where('hora', $horaNormalizada)
-                ->where('estado', '<>', 'CANCELADA')
-                ->exists();
-            if ($duplicada) {
-                throw new \InvalidArgumentException('Ya existe otra salida de este tour en la misma fecha y hora.');
-            }
-
-            $antes = $salida->fecha->format('Y-m-d') . ' ' . substr((string) $salida->hora, 0, 5);
-            $salida->fecha = $fecha;
-            $salida->hora = $horaNormalizada;
-            $salida->observacion = $observacion !== '' ? $observacion : null;
+            ProductoTuristico::whereKey($salida->id_producto)->lockForUpdate()->firstOrFail();
+            $this->verificarHorarioDisponible($salida->id_producto, $datos, $idSalida);
+            $antes = $salida->fecha->format('Y-m-d') . ' ' . substr($salida->hora, 0, 5);
+            $salida->fill($datos);
             $salida->save();
 
             $ocupados = (int) $salida->disponibilidad->ocupados;
@@ -85,7 +64,7 @@ class SalidaService
                 'EDITAR_SALIDA',
                 'salida',
                 $salida->id_salida,
-                "Salida editada: {$antes} → {$fecha} " . substr($horaNormalizada, 0, 5)
+                "Salida editada: {$antes} → {$datos['fecha']} " . substr($datos['hora'], 0, 5)
                 . ($ocupados > 0 ? " (afecta a {$ocupados} pasajero(s) reservados)" : '')
             );
 
@@ -95,38 +74,27 @@ class SalidaService
 
     public function programarSalida(array $datos, int $idUsuario): Salida
     {
-        $idProducto = (int) ($datos['id_producto'] ?? 0);
-        $fecha = trim($datos['fecha'] ?? '');
-        $hora = trim($datos['hora'] ?? '');
-        $capacidad = (int) ($datos['capacidad'] ?? 17);
-
-        if ($idProducto <= 0 || empty($fecha) || empty($hora)) {
-            throw new \InvalidArgumentException('Debe seleccionar el tour, la fecha y la hora de salida.');
+        $idProducto = filter_var($datos['id_producto'] ?? null, FILTER_VALIDATE_INT);
+        $capacidad = filter_var($datos['capacidad'] ?? 17, FILTER_VALIDATE_INT);
+        if ($idProducto === false || $idProducto <= 0) {
+            throw new \InvalidArgumentException('Seleccione el producto turístico de la salida.');
         }
-
-        if ($capacidad <= 0) {
-            throw new \InvalidArgumentException('La capacidad de pasajeros debe ser mayor a cero.');
+        if ($capacidad === false || $capacidad < 1 || $capacidad > 32767) {
+            throw new \InvalidArgumentException('La capacidad debe ser un número entero entre 1 y 32767.');
         }
+        $datos = $this->validarHorario($datos);
 
-        // RN06: No duplicar salida para el mismo producto, fecha y hora
-        $duplicada = Salida::where('id_producto', $idProducto)
-            ->where('fecha', $fecha)
-            ->where('hora', $hora)
-            ->where('estado', '<>', 'CANCELADA')
-            ->exists();
+        return DB::transaction(function () use ($idProducto, $capacidad, $datos, $idUsuario) {
+            $producto = ProductoTuristico::whereKey($idProducto)->where('activo', true)->lockForUpdate()->first();
+            if (!$producto) {
+                throw new \InvalidArgumentException('Seleccione un producto activo para programar la salida.');
+            }
+            $this->verificarHorarioDisponible($idProducto, $datos);
 
-        if ($duplicada) {
-            throw new \InvalidArgumentException('Ya existe una salida programada para este tour en la misma fecha y hora.');
-        }
-
-        return DB::transaction(function () use ($idProducto, $fecha, $hora, $capacidad, $datos, $idUsuario) {
-            $salida = Salida::create([
+            $salida = Salida::create($datos + [
                 'id_producto' => $idProducto,
-                'fecha' => $fecha,
-                'hora' => $hora,
                 'capacidad' => $capacidad,
                 'estado' => 'PROGRAMADA',
-                'observacion' => $datos['observacion'] ?? null,
             ]);
 
             Auditoria::registrar(
@@ -134,17 +102,55 @@ class SalidaService
                 'PROGRAMAR_SALIDA',
                 'salida',
                 $salida->id_salida,
-                "Salida programada para {$fecha} {$hora} (Capacidad: {$capacidad})"
+                "Salida programada para {$datos['fecha']} {$datos['hora']} (Capacidad: {$capacidad})"
             );
 
             return $salida;
         });
     }
 
+    private function validarHorario(array $datos): array
+    {
+        $validacion = Validator::make($datos, [
+            'fecha' => 'required|date_format:Y-m-d',
+            'hora' => 'required|date_format:H:i,H:i:s',
+            'observacion' => 'nullable|string|max:500',
+        ], [
+            'fecha.required' => 'Ingrese la fecha de la salida.',
+            'hora.required' => 'Ingrese la hora de la salida.',
+            'fecha.date_format' => 'Formato de fecha u hora inválido.',
+            'hora.date_format' => 'Formato de fecha u hora inválido.',
+            'observacion.max' => 'La observación no debe superar 500 caracteres.',
+        ]);
+
+        if ($validacion->fails()) {
+            throw new \InvalidArgumentException($validacion->errors()->first());
+        }
+
+        $horario = $validacion->validated();
+        $horario['hora'] = strlen($horario['hora']) === 5 ? $horario['hora'] . ':00' : $horario['hora'];
+
+        return $horario + ['observacion' => null];
+    }
+
+    private function verificarHorarioDisponible(int $idProducto, array $datos, ?int $idSalida = null): void
+    {
+        $duplicada = Salida::where('id_producto', $idProducto)
+            ->where('fecha', $datos['fecha'])
+            ->where('hora', $datos['hora'])
+            ->where('estado', '<>', 'CANCELADA')
+            ->when($idSalida !== null, fn ($query) => $query->where('id_salida', '<>', $idSalida))
+            ->exists();
+
+        if ($duplicada) {
+            throw new \InvalidArgumentException('Ya existe otra salida de este tour en la misma fecha y hora.');
+        }
+    }
+
     public function cambiarCapacidad(int $idSalida, int $nuevaCapacidad, string $motivo, int $idUsuario): Salida
     {
-        if ($nuevaCapacidad <= 0) {
-            throw new \InvalidArgumentException('La capacidad debe ser un número positivo.');
+        if ($nuevaCapacidad < 1 || $nuevaCapacidad > 32767) {
+            throw new \InvalidArgumentException('La capacidad debe estar entre 1 y 32767.');
         }
 
         if (empty(trim($motivo))) {
@@ -160,6 +166,10 @@ class SalidaService
             }
 
             $capacidadAnterior = $salida->capacidad;
+            if ($nuevaCapacidad === $capacidadAnterior) {
+                throw new \InvalidArgumentException('La nueva capacidad debe ser distinta de la capacidad actual.');
+            }
+
             $ocupados = $salida->disponibilidad->ocupados;
 
             if ($nuevaCapacidad < $ocupados) {
@@ -191,8 +201,8 @@ class SalidaService
         return DB::transaction(function () use ($idSalida, $motivo, $idUsuario) {
             $salida = Salida::where('id_salida', $idSalida)->lockForUpdate()->firstOrFail();
 
-            if ($salida->estado === 'CANCELADA') {
-                throw new \InvalidArgumentException('La salida ya se encuentra cancelada.');
+            if (in_array($salida->estado, ['CANCELADA', 'FINALIZADA'], true)) {
+                throw new \InvalidArgumentException("No se puede cancelar una salida {$salida->estado}.");
             }
 
             // RN08: Solo cancelar si no tiene cupos ocupados
@@ -203,7 +213,8 @@ class SalidaService
 
             $estadoAnterior = $salida->estado;
             $salida->estado = 'CANCELADA';
-            $salida->observacion = trim(($salida->observacion ? $salida->observacion . ' | ' : '') . "CANCELADA: {$motivo}");
+            $nota = ($salida->observacion ? $salida->observacion . ' | ' : '') . "CANCELADA: {$motivo}";
+            $salida->observacion = mb_substr($nota, 0, 500);
             $salida->save();
 
             Auditoria::registrar(

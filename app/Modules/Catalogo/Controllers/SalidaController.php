@@ -55,11 +55,13 @@ class SalidaController extends Controller
 
     public function cambiarCapacidad(Request $request, int $id)
     {
-        try {
-            $nuevaCapacidad = (int) $request->input('nueva_capacidad');
-            $motivo = $request->input('motivo');
+        $datos = $request->validate([
+            'nueva_capacidad' => 'required|integer|between:1,32767',
+            'motivo' => 'required|string|max:500',
+        ]);
 
-            $this->salidaService->cambiarCapacidad($id, $nuevaCapacidad, $motivo, Auth::id());
+        try {
+            $this->salidaService->cambiarCapacidad($id, (int) $datos['nueva_capacidad'], $datos['motivo'], Auth::id());
 
             return redirect()->route('salidas.index')->with('success', 'Capacidad de salida actualizada y auditada.');
         } catch (\InvalidArgumentException $e) {
@@ -71,9 +73,10 @@ class SalidaController extends Controller
 
     public function cancelar(Request $request, int $id)
     {
+        $datos = $request->validate(['motivo' => 'required|string|max:500']);
+
         try {
-            $motivo = $request->input('motivo');
-            $this->salidaService->cancelarSalida($id, $motivo, Auth::id());
+            $this->salidaService->cancelarSalida($id, $datos['motivo'], Auth::id());
 
             return redirect()->route('salidas.index')->with('success', 'Salida cancelada y cupos liberados.');
         } catch (\InvalidArgumentException $e) {
