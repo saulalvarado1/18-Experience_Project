@@ -284,6 +284,28 @@ class CasosUsoParcialesTest extends TestCase
         $this->assertDatabaseHas('auditoria', ['accion' => 'DESACTIVAR_PRODUCTO', 'id_registro' => $tour->id_producto]);
     }
 
+    public function test_cu09_aplica_los_mismos_rangos_al_crear_un_tour()
+    {
+        $datos = [
+            'codigo' => 'rf06-tour',
+            'nombre' => 'Tour de prueba RF06',
+            'tipo_producto' => 'TOUR_LOCAL',
+            'moneda' => 'PEN',
+            'precio_base' => 100,
+            'minimo_pasajeros' => 2,
+            'duracion_dias' => 1,
+        ];
+
+        $this->actingAs($this->usuario('COUNTER'))->post('/tours', $datos + ['porcentaje_reserva' => 120])
+            ->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'entre 1 y 100'));
+        $this->assertDatabaseMissing('producto_turistico', ['codigo' => 'RF06-TOUR']);
+
+        $this->post('/tours', array_replace($datos, ['duracion_dias' => 0, 'porcentaje_reserva' => 50]))
+            ->assertSessionHas('error');
+        $this->post('/tours', $datos + ['porcentaje_reserva' => 100])->assertSessionHas('success');
+        $this->assertDatabaseHas('producto_turistico', ['codigo' => 'RF06-TOUR', 'porcentaje_reserva' => 100]);
+    }
+
     // ============================== CU15 ==============================
 
     public function test_cu15_edita_cotizacion_vigente_y_recalcula_total()
