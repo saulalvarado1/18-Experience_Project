@@ -53,11 +53,7 @@ class PagoOnlineService
      */
     public function maximoPagable(Cotizacion $cotizacion): float
     {
-        $acumulado = (float) Pago::where('id_cotizacion', $cotizacion->id_cotizacion)
-            ->whereIn('estado', ['PENDIENTE_VALIDACION', 'VALIDADO'])
-            ->sum(DB::raw('monto_base - monto_base_devuelto'));
-
-        return max(0.0, round((float) $cotizacion->total - $acumulado, 2));
+        return $this->pagoService->saldoDisponible($cotizacion);
     }
 
     /**

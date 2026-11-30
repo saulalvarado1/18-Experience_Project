@@ -157,6 +157,44 @@ class CasosUsoParcialesTest extends TestCase
 
     // ============================== CU12 ==============================
 
+    public function test_cu18_descuenta_pagos_pendientes_y_rechaza_un_centimo_de_exceso()
+    {
+        $cotizacion = $this->cotizacion();
+        $counter = $this->usuario('COUNTER');
+        $yape = MetodoPago::where('nombre', 'YAPE')->firstOrFail();
+        $efectivo = MetodoPago::where('nombre', 'EFECTIVO')->firstOrFail();
+        $comprobante = '%PDF-1.4 prueba CU18';
+        $datos = ['id_cotizacion' => $cotizacion->id_cotizacion, 'monto_base' => 10, 'id_metodo_pago' => $yape->id_metodo_pago];
+
+        $this->actingAs($counter)->post('/pagos', $datos + [
+            'numero_operacion' => 'OP-CU18',
+            'comprobante' => UploadedFile::fake()->createWithContent('voucher.pdf', $comprobante),
+        ])->assertSessionHas('success');
+        $pago = $cotizacion->pagos()->firstOrFail();
+        $this->assertDatabaseHas('pago_comprobante', ['id_pago' => $pago->id_pago]);
+        $this->get("/pagos/{$pago->id_pago}/comprobante")->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertContent($comprobante);
+        $this->get('/pagos?registrar=' . $cotizacion->id_cotizacion)->assertOk()
+            ->assertSee('Monto validado')->assertSee('Disponible para registrar');
+        $this->get('/cotizaciones')->assertOk()->assertSee(route('pagos.index', ['registrar' => $cotizacion->id_cotizacion]));
+
+        $saldo = round((float) $cotizacion->total - 10, 2);
+        $this->post('/pagos', [
+            'id_cotizacion' => $cotizacion->id_cotizacion,
+            'id_metodo_pago' => $efectivo->id_metodo_pago,
+            'monto_base' => $saldo + 0.01,
+        ])->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'Máximo registrable'));
+        $this->assertSame(1, $cotizacion->pagos()->count());
+
+        $this->post('/pagos', [
+            'id_cotizacion' => $cotizacion->id_cotizacion,
+            'id_metodo_pago' => $efectivo->id_metodo_pago,
+            'monto_base' => $saldo,
+        ])->assertSessionHas('success');
+
+        $this->actingAs($this->usuario('CONTABILIDAD'))->post('/pagos', $datos)->assertForbidden();
+    }
+
     public function test_cu12_edita_salida_y_valida_duplicidad_y_estado()
     {
         $salida = $this->salida();

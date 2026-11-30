@@ -21,6 +21,11 @@ until php -r "try { new PDO('pgsql:host=db;port=5432;dbname=db_18_experience', '
 done
 echo "==> PostgreSQL conectado exitosamente."
 
+# El checkout limpio requiere las dependencias antes de ejecutar Artisan.
+if [ ! -f vendor/autoload.php ]; then
+    composer install --no-interaction --prefer-dist
+fi
+
 # Generar APP_KEY si falta
 if grep -q "APP_KEY=$" /var/www/html/.env || ! grep -q "APP_KEY=" /var/www/html/.env || grep -q "APP_KEY=base64:" /var/www/html/.env; then
     if grep -q "APP_KEY=$" /var/www/html/.env; then
@@ -28,6 +33,13 @@ if grep -q "APP_KEY=$" /var/www/html/.env || ! grep -q "APP_KEY=" /var/www/html/
         php artisan key:generate --force
     fi
 fi
+
+# Instalar el almacenamiento de comprobantes también en volúmenes existentes.
+php -r '
+    $dsn = sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST"), getenv("DB_PORT"), getenv("DB_DATABASE"));
+    $pdo = new PDO($dsn, getenv("DB_USERNAME"), getenv("DB_PASSWORD"));
+    $pdo->exec(file_get_contents("database/sql/2026_11_30_comprobantes_pago.sql"));
+'
 
 # Enlace simbolico para storage
 php artisan storage:link --force || true

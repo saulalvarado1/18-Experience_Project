@@ -112,6 +112,11 @@
                                 <i class="bi bi-whatsapp"></i>
                             </a>
                             @endif
+                            @if($c->estado === 'ACEPTADA')
+                            <a href="{{ route('pagos.index', ['registrar' => $c->id_cotizacion]) }}" class="btn btn-sm btn-outline-success" title="Registrar pago" aria-label="Registrar pago de {{ $c->codigo }}">
+                                <i class="bi bi-cash-stack"></i>
+                            </a>
+                            @endif
                             @if($c->estado === 'VIGENTE')
                             <a href="{{ route('cotizaciones.edit', $c->id_cotizacion) }}" class="btn btn-sm btn-outline-secondary" title="Editar cotización">
                                 <i class="bi bi-pencil-square"></i>
