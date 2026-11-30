@@ -5,11 +5,13 @@ namespace App\Modules\WhatsApp\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\WhatsApp\Models\WhatsAppActivityLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class WhatsAppHistoryController extends Controller
 {
     public function index(Request $request)
     {
+        Gate::authorize('whatsapp-history');
         $data = $request->validate(['desde' => 'nullable|date_format:Y-m-d', 'hasta' => 'nullable|date_format:Y-m-d|after_or_equal:desde', 'tipo' => 'nullable|string|max:50', 'responsable' => 'nullable|integer|min:1']);
         $query = WhatsAppActivityLog::with('usuario');
         if (! $request->user()->tieneRol('GERENTE')) {

@@ -32,6 +32,9 @@ class WhatsAppTemplateRenderer
             $lines[] = preg_replace_callback('/\{\{\s*([a-z_]+)\s*\}\}/', fn ($m) => (string) $values[$m[1]], $line);
         }
         $message = trim(preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+        if (str_contains($message, '{{') || str_contains($message, '}}')) {
+            throw new InvalidArgumentException('El contexto contiene variables sin resolver.');
+        }
         WhatsAppText::validate($message);
 
         return $message;

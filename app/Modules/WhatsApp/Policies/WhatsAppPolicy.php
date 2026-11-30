@@ -46,6 +46,11 @@ class WhatsAppPolicy
 
     public function administer(Usuario $user): bool
     {
-        return $user->activo && $user->tieneRol('GERENTE');
+        return $user->activo && $user->rol?->activo && $user->tieneRol('GERENTE');
+    }
+
+    public function history(Usuario $user): bool
+    {
+        return $user->activo && $user->rol?->activo && $user->tieneRol('GERENTE', 'COUNTER', 'CONTABILIDAD');
     }
 }

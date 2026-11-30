@@ -48,7 +48,7 @@ class WhatsAppCoreTest extends TestCase
 
     public static function corruptTexts(): array
     {
-        return [['Hola �'], ['Hola ðŸ'], ['Hola &amp;'], ['Hola \\uD83D'], ['Hola %F0%9F'], ['Hola ??'], ["\xC3\x28"]];
+        return [['Hola �'], ['Hola ðŸ'], ['Hola &amp;'], ['Hola \\uD83D'], ['Hola %F0%9F'], ['Hola %20'], ['Hola %E2%9C'], ['Hola ??'], ["\xC3\x28"]];
     }
 
     #[DataProvider('corruptTexts')]
@@ -80,5 +80,28 @@ class WhatsAppCoreTest extends TestCase
         Http::preventStrayRequests();
         $this->expectException(\LogicException::class);
         (new WhatsAppCloudApiProvider)->link('51999999999', 'Hola');
+    }
+
+    public function test_rechaza_placeholders_inyectados_desde_el_contexto(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new WhatsAppTemplateRenderer)->render('Hola {{nombre_cliente}}', ['nombre_cliente' => '{{otra_variable}}']);
+    }
+
+    public static function cloudOperations(): array
+    {
+        return [['sendText', ['51999999999', 'Hola', 'consentimiento-demo', 'id-demo']], ['sendApprovedTemplate', ['51999999999', 'plantilla-demo', [], 'consentimiento-demo', 'id-demo']], ['sendMedia', ['51999999999', 'document', 'media-demo', 'consentimiento-demo', 'id-demo']], ['verifyWebhook', ['{}', 'firma-demo']], ['processWebhook', [[]]]];
+    }
+
+    #[DataProvider('cloudOperations')]
+    public function test_contratos_cloud_no_envian_ni_aceptan_eventos_simulados(string $operation, array $args): void
+    {
+        Http::preventStrayRequests();
+        $this->expectException(\LogicException::class);
+        try {
+            (new WhatsAppCloudApiProvider)->{$operation}(...$args);
+        } finally {
+            Http::assertNothingSent();
+        }
     }
 }
