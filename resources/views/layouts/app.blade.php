@@ -225,6 +225,14 @@
 
         <ul class="sidebar-nav">
             @auth
+                @if(auth()->user()->tieneRol('GERENTE'))
+                    <li><a class="nav-link {{ request()->is('whatsapp/configuracion*') ? 'active' : '' }}" href="{{ route('whatsapp.settings') }}"><i class="bi bi-whatsapp"></i> Configuración de WhatsApp</a></li>
+                @endif
+                @if(auth()->user()->tieneRol('GERENTE', 'COUNTER', 'CONTABILIDAD'))
+                    <li><a class="nav-link" href="{{ route('whatsapp.history') }}"><i class="bi bi-clock-history"></i> Actividad de WhatsApp</a></li>
+                @endif
+            @endauth
+            @auth
                 <!-- Menú Exclusivo para Clientes / Turistas -->
                 @if (auth()->user()->tieneRol('CLIENTE'))
                     <li class="sidebar-section">Mi cuenta</li>

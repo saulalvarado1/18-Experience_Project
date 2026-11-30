@@ -1407,3 +1407,205 @@ ALTER TABLE ONLY public.usuario
 
 \unrestrict vZ1Q5oFHRgawecsAJFUvt4MDZLmLanecztxHeW8NTAdq4O0qF5byQFCFzyn5RIQ
 
+
+-- Módulo WhatsApp: esquema incremental verificado en PostgreSQL.
+--
+-- PostgreSQL database dump
+--
+
+
+-- Dumped from database version 17.11
+-- Dumped by pg_dump version 18.6
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: whatsapp_actividad; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.whatsapp_actividad (
+    id_actividad bigint NOT NULL,
+    id_usuario integer,
+    rol character varying(30) NOT NULL,
+    tipo character varying(50) NOT NULL,
+    entidad character varying(30),
+    id_entidad integer,
+    plantilla character varying(50),
+    proveedor character varying(30) DEFAULT 'click_to_chat'::character varying NOT NULL,
+    modo_prueba boolean NOT NULL,
+    destinatario character varying(20),
+    accion character varying(40) NOT NULL,
+    resultado character varying(30) NOT NULL,
+    fecha_hora timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT whatsapp_actividad_accion_check CHECK (((accion)::text = ANY ((ARRAY['GENERADO'::character varying, 'COPIADO'::character varying, 'REDIRECCION_SOLICITADA'::character varying, 'FALLO_GENERACION'::character varying, 'CONFIGURACION_ACTUALIZADA'::character varying, 'PLANTILLA_ACTUALIZADA'::character varying, 'PLANTILLA_RESTAURADA'::character varying])::text[]))),
+    CONSTRAINT whatsapp_actividad_proveedor_check CHECK (((proveedor)::text = 'click_to_chat'::text)),
+    CONSTRAINT whatsapp_actividad_resultado_check CHECK (((resultado)::text = ANY ((ARRAY['PREPARADO'::character varying, 'REGISTRADO'::character varying, 'BLOQUEADO'::character varying])::text[])))
+);
+
+
+--
+-- Name: whatsapp_actividad_id_actividad_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.whatsapp_actividad_id_actividad_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: whatsapp_actividad_id_actividad_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.whatsapp_actividad_id_actividad_seq OWNED BY public.whatsapp_actividad.id_actividad;
+
+
+--
+-- Name: whatsapp_configuracion; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.whatsapp_configuracion (
+    id_configuracion integer NOT NULL,
+    activo boolean DEFAULT false NOT NULL,
+    numero_comercial character varying(15),
+    nombre_empresa character varying(100) DEFAULT '18 Grados Sur'::character varying NOT NULL,
+    hora_inicio time without time zone DEFAULT '09:00:00'::time without time zone NOT NULL,
+    hora_fin time without time zone DEFAULT '18:00:00'::time without time zone NOT NULL,
+    dias_laborables jsonb DEFAULT '[1, 2, 3, 4, 5, 6]'::jsonb NOT NULL,
+    fuera_horario character varying(500) DEFAULT 'Gracias por escribirnos. Te atenderemos en nuestro próximo horario de atención.'::character varying NOT NULL,
+    actualizado_en timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT whatsapp_configuracion_check CHECK ((hora_inicio < hora_fin)),
+    CONSTRAINT whatsapp_configuracion_id_configuracion_check CHECK ((id_configuracion = 1)),
+    CONSTRAINT whatsapp_configuracion_numero_comercial_check CHECK (((numero_comercial IS NULL) OR ((numero_comercial)::text ~ '^[1-9][0-9]{7,14}$'::text)))
+);
+
+
+--
+-- Name: whatsapp_plantilla; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.whatsapp_plantilla (
+    id_plantilla integer NOT NULL,
+    codigo character varying(50) NOT NULL,
+    nombre character varying(100) NOT NULL,
+    contenido text NOT NULL,
+    activo boolean DEFAULT true NOT NULL,
+    actualizado_en timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT whatsapp_plantilla_contenido_check CHECK (((char_length(contenido) >= 1) AND (char_length(contenido) <= 4000)))
+);
+
+
+--
+-- Name: whatsapp_plantilla_id_plantilla_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.whatsapp_plantilla_id_plantilla_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: whatsapp_plantilla_id_plantilla_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.whatsapp_plantilla_id_plantilla_seq OWNED BY public.whatsapp_plantilla.id_plantilla;
+
+
+--
+-- Name: whatsapp_actividad id_actividad; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_actividad ALTER COLUMN id_actividad SET DEFAULT nextval('public.whatsapp_actividad_id_actividad_seq'::regclass);
+
+
+--
+-- Name: whatsapp_plantilla id_plantilla; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_plantilla ALTER COLUMN id_plantilla SET DEFAULT nextval('public.whatsapp_plantilla_id_plantilla_seq'::regclass);
+
+
+--
+-- Name: whatsapp_actividad whatsapp_actividad_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_actividad
+    ADD CONSTRAINT whatsapp_actividad_pkey PRIMARY KEY (id_actividad);
+
+
+--
+-- Name: whatsapp_configuracion whatsapp_configuracion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_configuracion
+    ADD CONSTRAINT whatsapp_configuracion_pkey PRIMARY KEY (id_configuracion);
+
+
+--
+-- Name: whatsapp_plantilla whatsapp_plantilla_codigo_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_plantilla
+    ADD CONSTRAINT whatsapp_plantilla_codigo_key UNIQUE (codigo);
+
+
+--
+-- Name: whatsapp_plantilla whatsapp_plantilla_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_plantilla
+    ADD CONSTRAINT whatsapp_plantilla_pkey PRIMARY KEY (id_plantilla);
+
+
+--
+-- Name: idx_whatsapp_actividad_fecha; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_whatsapp_actividad_fecha ON public.whatsapp_actividad USING btree (fecha_hora);
+
+
+--
+-- Name: idx_whatsapp_actividad_responsable; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_whatsapp_actividad_responsable ON public.whatsapp_actividad USING btree (id_usuario, fecha_hora);
+
+
+--
+-- Name: idx_whatsapp_actividad_tipo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_whatsapp_actividad_tipo ON public.whatsapp_actividad USING btree (tipo, fecha_hora);
+
+
+--
+-- Name: whatsapp_actividad whatsapp_actividad_id_usuario_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.whatsapp_actividad
+    ADD CONSTRAINT whatsapp_actividad_id_usuario_fkey FOREIGN KEY (id_usuario) REFERENCES public.usuario(id_usuario) ON DELETE SET NULL;
+
+
+--
+-- PostgreSQL database dump complete
+--

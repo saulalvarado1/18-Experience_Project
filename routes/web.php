@@ -17,6 +17,8 @@ use App\Modules\PortalCliente\Controllers\PortalClienteController;
 use App\Modules\PortalCliente\Controllers\RegistroClienteController;
 use App\Modules\AsistenteIA\Controllers\AsistenteIaController;
 
+require __DIR__.'/whatsapp.php';
+
 // --- Rutas Públicas de Acceso (CU01 y Registro B2C) ---
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
