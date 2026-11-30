@@ -7,6 +7,7 @@ use App\Modules\Seguridad\Controllers\UsuarioController;
 use App\Modules\Clientes\Controllers\ClienteController;
 use App\Modules\Catalogo\Controllers\DestinoController;
 use App\Modules\Catalogo\Controllers\ListaEsperaController;
+use App\Modules\Catalogo\Controllers\ReprogramacionController;
 use App\Modules\Catalogo\Controllers\ProductoController;
 use App\Modules\Catalogo\Controllers\SalidaController;
 use App\Modules\Ventas\Controllers\CotizacionController;
@@ -81,6 +82,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/salidas/{salida}/lista-espera', [ListaEsperaController::class, 'store'])->name('lista-espera.store');
         Route::post('/salidas/lista-espera/{espera}/retirar', [ListaEsperaController::class, 'retirar'])->name('lista-espera.retirar');
         Route::post('/salidas/lista-espera/{espera}/cotizar', [ListaEsperaController::class, 'cotizar'])->name('lista-espera.cotizar');
+
+        Route::get('/salidas/reprogramaciones', [ReprogramacionController::class, 'index'])->name('reprogramaciones.index');
+        Route::get('/salidas/reprogramaciones/avisos', [ReprogramacionController::class, 'avisos'])->name('reprogramaciones.avisos');
+        Route::get('/salidas/reprogramaciones/{reprogramacion}', [ReprogramacionController::class, 'show'])->name('reprogramaciones.show');
+        Route::post('/salidas/reprogramaciones/avisos/{aviso}/confirmacion', [ReprogramacionController::class, 'confirmar'])->name('reprogramaciones.confirmar');
 
         // Cotizaciones (CU15, CU16, CU17)
         Route::get('/cotizaciones', [CotizacionController::class, 'index'])->name('cotizaciones.index');

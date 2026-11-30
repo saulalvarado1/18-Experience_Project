@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Validator;
 
 class SalidaService
 {
+    public function __construct(private ReprogramacionService $reprogramaciones)
+    {
+    }
+
     public function listarSalidas(?string $desde = null, ?string $hasta = null, ?int $idProducto = null, ?string $estado = 'TODOS')
     {
         $query = DB::table('vw_disponibilidad_salida as v')
@@ -54,9 +58,16 @@ class SalidaService
 
             ProductoTuristico::whereKey($salida->id_producto)->lockForUpdate()->firstOrFail();
             $this->verificarHorarioDisponible($salida->id_producto, $datos, $idSalida);
-            $antes = $salida->fecha->format('Y-m-d') . ' ' . substr($salida->hora, 0, 5);
+            $horarioAnterior = $salida->fecha->format('Y-m-d') . ' ' . $salida->hora;
+            $horarioNuevo = $datos['fecha'] . ' ' . $datos['hora'];
             $salida->fill($datos);
             $salida->save();
+
+            if ($horarioAnterior !== $horarioNuevo) {
+                $this->reprogramaciones->registrar($salida, $horarioAnterior, $horarioNuevo);
+            }
+
+            $antes = substr($horarioAnterior, 0, 16);
 
             $ocupados = (int) $salida->disponibilidad->ocupados;
             Auditoria::registrar(
