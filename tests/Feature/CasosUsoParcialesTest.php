@@ -328,6 +328,45 @@ class CasosUsoParcialesTest extends TestCase
         $svc->crear($datos, [['id_producto' => $salida->id_producto, 'id_salida' => $salida->id_salida, 'cantidad_pasajeros' => 1]], $counter);
     }
 
+    public function test_cu15_exige_salida_local_y_conserva_el_monto_adicional_al_editar()
+    {
+        $salida = $this->salida();
+        $producto = $salida->producto;
+        $producto->update(['tipo_producto' => 'TOUR_LOCAL']);
+        $counter = $this->usuario('COUNTER');
+        $item = ['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 1, 'monto_adicional' => 12.5];
+        $datos = ['id_cliente' => Cliente::where('activo', true)->value('id_cliente')];
+
+        $this->actingAs($counter)->post('/cotizaciones', $datos + ['items' => [$item]])
+            ->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'Seleccione una salida'));
+
+        $this->post('/cotizaciones', $datos + ['items' => [$item + ['id_salida' => $salida->id_salida]]])
+            ->assertRedirect('/cotizaciones')->assertSessionHas('success');
+
+        $cotizacion = Cotizacion::latest('id_cotizacion')->firstOrFail();
+        $this->assertEquals($producto->precio_base + 12.5, $cotizacion->total);
+        $this->get("/cotizaciones/{$cotizacion->id_cotizacion}/editar")->assertOk()->assertSee('"monto_adicional":12.5', false);
+        $this->get("/cotizaciones/{$cotizacion->id_cotizacion}")->assertOk()->assertSee('12.50');
+        $this->get('/cotizaciones?desde=' . now()->toDateString() . '&hasta=' . now()->toDateString())
+            ->assertOk()->assertSee($cotizacion->codigo);
+        $this->get('/cotizaciones?hasta=' . now()->subDay()->toDateString())
+            ->assertOk()->assertDontSee($cotizacion->codigo);
+    }
+
+    public function test_cu17_rechaza_una_salida_cancelada_y_deja_editar_la_cotizacion()
+    {
+        $salida = $this->salida();
+        $cotizacion = $this->cotizacion($salida, aceptar: false);
+        $salida->update(['estado' => 'CANCELADA']);
+
+        $this->actingAs($this->usuario('COUNTER'))
+            ->post("/cotizaciones/{$cotizacion->id_cotizacion}/estado", ['estado' => 'ACEPTADA'])
+            ->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'disponibilidad suficiente'));
+
+        $this->assertSame('VIGENTE', $cotizacion->fresh()->estado);
+        $this->get("/cotizaciones/{$cotizacion->id_cotizacion}/editar")->assertOk();
+    }
+
     // ============================== CU24 ==============================
 
     public function test_cu24_pestanas_y_saldos_pendientes()

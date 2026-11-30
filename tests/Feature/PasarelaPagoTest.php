@@ -69,7 +69,7 @@ class PasarelaPagoTest extends TestCase
 
         $cot = $service->crear(
             ['id_cliente' => $idCliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 2]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 2]],
             $counter->id_usuario
         );
         $service->cambiarEstado($cot->id_cotizacion, 'ACEPTADA', $counter->id_usuario, 'Test pasarela');

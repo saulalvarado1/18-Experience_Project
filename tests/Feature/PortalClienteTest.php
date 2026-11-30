@@ -82,7 +82,7 @@ class PortalClienteTest extends TestCase
         $cotService = app(CotizacionService::class);
         $cot = $cotService->crear(
             ['id_cliente' => $cliente->id_cliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 2]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 2]],
             $counter->id_usuario
         );
 
@@ -132,7 +132,7 @@ class PortalClienteTest extends TestCase
         $cotService = app(CotizacionService::class);
         $cot = $cotService->crear(
             ['id_cliente' => $cliente->id_cliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 2]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 2]],
             $counter->id_usuario
         );
 
@@ -153,7 +153,7 @@ class PortalClienteTest extends TestCase
         $cotService = app(CotizacionService::class);
         $cot = $cotService->crear(
             ['id_cliente' => $otroCliente->id_cliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 1]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 1]],
             $counter->id_usuario
         );
 

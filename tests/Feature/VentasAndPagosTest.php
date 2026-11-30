@@ -63,7 +63,7 @@ class VentasAndPagosTest extends TestCase
         );
 
         $this->assertNotNull($cotizacion->id_cotizacion);
-        $this->assertStringStartsWith('COT-', $cotizacion->codigo);
+        $this->assertMatchesRegularExpression('/^COT-\d{8}-\d{6}-[0-9A-F]{4}$/', $cotizacion->codigo);
         $this->assertEquals('VIGENTE', $cotizacion->estado);
         $this->assertEquals(round($producto->precio_base * 2, 2), (float) $cotizacion->total);
 
@@ -81,7 +81,7 @@ class VentasAndPagosTest extends TestCase
         $cotizacionService = app(CotizacionService::class);
         $cot = $cotizacionService->crear(
             ['id_cliente' => $cliente->id_cliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 1]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 1]],
             $counter->id_usuario
         );
 
@@ -99,7 +99,7 @@ class VentasAndPagosTest extends TestCase
         $cotService = app(CotizacionService::class);
         $cot = $cotService->crear(
             ['id_cliente' => $cliente->id_cliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 2]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 2]],
             $counter->id_usuario
         );
         $cotService->cambiarEstado($cot->id_cotizacion, 'ACEPTADA', $counter->id_usuario);

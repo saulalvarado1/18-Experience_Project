@@ -155,7 +155,7 @@
     @forelse($productos as $p)
     @php
         $salidasDisponibles = $p->salidas->take(6)->map(function ($s) {
-            $disp = $s->disponibilidad->disponibles;
+            $disp = $s->cupos_disponibles;
             return [
                 'id' => $s->id_salida,
                 'texto' => $s->fecha->locale('es')->translatedFormat('D d M') . ($s->hora ? ' · ' . substr($s->hora, 0, 5) . ' h' : '') . " ({$disp} cupos)",
@@ -188,7 +188,7 @@
                  data-precio="{{ $simbolo }} {{ number_format($p->precio_base, 2) }}"
                  data-precio-raw="{{ $p->precio_base }}"
                  data-minimo="{{ max(1, (int) $p->minimo_pasajeros) }}"
-                 data-salidas='@json($salidasDisponibles)'>
+                 data-tipo="{{ $p->tipo_producto }}" data-salidas='@json($salidasDisponibles)'>
                 <img src="{{ $p->imagen_url }}" alt="{{ $p->nombre }}" class="tour-foto-img" loading="lazy">
                 <div class="tour-overlay">
                     <div class="d-flex justify-content-between align-items-start w-100">
@@ -260,7 +260,7 @@
                             data-precio="{{ $simbolo }} {{ number_format($p->precio_base, 2) }}"
                             data-precio-raw="{{ $p->precio_base }}"
                             data-minimo="{{ max(1, (int) $p->minimo_pasajeros) }}"
-                            data-salidas='@json($salidasDisponibles)'
+                            data-tipo="{{ $p->tipo_producto }}" data-salidas='@json($salidasDisponibles)'
                             title="Ver detalles e itinerario completo">
                             <i class="bi bi-info-circle"></i>
                         </button>
@@ -270,7 +270,7 @@
                             data-foto="{{ $p->imagen_url }}"
                             data-precio="{{ $p->precio_base }}"
                             data-minimo="{{ max(1, (int) $p->minimo_pasajeros) }}"
-                            data-salidas='@json($salidasDisponibles)'>
+                            data-tipo="{{ $p->tipo_producto }}" data-salidas='@json($salidasDisponibles)'>
                             <i class="bi bi-receipt me-1"></i> Cotizar
                         </button>
                     </div>
@@ -366,7 +366,7 @@
                     <div class="mb-3" id="grupoSalida">
                         <label class="form-label fw-semibold small" for="modalCotizarSalida"><i class="bi bi-calendar-event me-1 text-primary"></i>Fecha de salida programada</label>
                         <select name="id_salida" id="modalCotizarSalida" class="form-select"></select>
-                        <div class="form-text">Si no eliges una fecha, la agencia coordinará una fecha personalizada contigo.</div>
+                        <div class="form-text" id="ayudaSalidaCotizacion"></div>
                     </div>
 
                     <!-- Contador Interactivo de Pasajeros y Calculadora en Vivo -->
@@ -420,6 +420,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Elementos del Modal Cotizar
     const inputPasajeros = document.getElementById('modalCotizarPasajeros');
     const selectSalida = document.getElementById('modalCotizarSalida');
+    const ayudaSalida = document.getElementById('ayudaSalidaCotizacion');
     const totalEstimado = document.getElementById('modalCotizarTotalEstimado');
     const anticipoEstimado = document.getElementById('modalCotizarAnticipo');
     const miniaturaCotizar = document.getElementById('modalCotizarMiniatura');
@@ -463,10 +464,14 @@ document.addEventListener('DOMContentLoaded', function () {
         
         salidas = JSON.parse(btn.dataset.salidas || '[]').filter(s => s.disponibles >= minimo);
 
-        selectSalida.innerHTML = '<option value="">Coordinar fecha personalizada con la agencia</option>'
+        const salidaObligatoria = btn.dataset.tipo === 'TOUR_LOCAL';
+        selectSalida.required = salidaObligatoria;
+        selectSalida.innerHTML = '<option value="">' + (salidaObligatoria ? 'Seleccione una salida' : 'Coordinar fecha con la agencia') + '</option>'
             + salidas.map(s => `<option value="${s.id}">${s.texto}</option>`).join('');
         if (salidas.length) selectSalida.value = salidas[0].id;
-        document.getElementById('grupoSalida').classList.toggle('d-none', salidas.length === 0);
+        ayudaSalida.textContent = salidaObligatoria
+            ? (salidas.length ? 'Selecciona una salida para cotizar este tour.' : 'Este tour no tiene salidas disponibles para cotizar.')
+            : 'Puedes coordinar una fecha con la agencia.';
 
         inputPasajeros.value = Math.max(2, minimo);
         recalcular();
