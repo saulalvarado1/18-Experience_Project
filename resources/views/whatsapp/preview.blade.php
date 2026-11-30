@@ -1,0 +1,45 @@
+@extends('layouts.app')
+@section('title', 'Vista previa de WhatsApp')
+@section('page_title', 'Vista previa de WhatsApp')
+@section('content')
+<h2 class="fw-bold text-dark mb-1">{{ $preview['title'] }}</h2>
+<p class="text-muted">Revisa el mensaje antes de abrir WhatsApp. El envío requiere tu intervención en WhatsApp.</p>
+@if($preview['test'])<div class="alert alert-warning"><strong>Modo de pruebas</strong>: contenido ficticio y destinatario técnico autorizado.</div>@endif
+<div class="row g-3">
+    <div class="col-lg-5"><div class="card border-0 shadow-sm"><div class="card-body">
+        <p><strong>Cliente:</strong> {{ $preview['client'] }}</p>
+        <p><strong>Destinatario:</strong> {{ $preview['masked'] }}</p>
+        <p><strong>Tipo:</strong> {{ $preview['title'] }}</p>
+        @if(in_array($preview['type'], ['voucher', 'cotizacion'], true))
+            <p>Descarga el documento protegido y adjúntalo manualmente en WhatsApp. No se incluyen enlaces privados en el mensaje.</p>
+            @if(!$preview['test'])
+                <a class="btn btn-outline-secondary mb-3" href="{{ $preview['type'] === 'cotizacion' ? route('cotizaciones.pdf', $preview['id']) : route('whatsapp.document', $preview['id']) }}">Descargar PDF autorizado</a>
+            @else <p class="text-muted">Las descargas de documentos reales están deshabilitadas en esta prueba.</p> @endif
+        @endif
+        <form method="POST" action="{{ route('whatsapp.action', [$preview['type'], $preview['entity'], $preview['id']]) }}" id="wa-action" target="_blank" rel="noopener noreferrer">
+            @csrf
+            <input type="hidden" name="fingerprint" value="{{ $preview['fingerprint'] }}">
+            <button name="accion" value="abrir" class="btn btn-success mb-2">Abrir WhatsApp</button>
+            <button type="button" id="wa-copy" class="btn btn-outline-primary mb-2">Copiar mensaje</button>
+        </form>
+        <p id="wa-copy-result" class="small" aria-live="polite"></p>
+        <a href="{{ route('dashboard') }}" class="btn btn-link">Volver al inicio</a>
+    </div></div></div>
+    <div class="col-lg-7"><div class="p-3 rounded" style="background:#e8eee8"><div class="bg-white rounded p-3 shadow-sm" style="white-space:pre-wrap;overflow-wrap:anywhere" id="wa-message">{{ $preview['message'] }}</div></div></div>
+</div>
+@if($preview['type'] === 'diagnostico')
+<details class="mt-3"><summary>Diagnóstico de codificación</summary><p>Mensaje original y decodificación de text una sola vez: {{ rawurldecode(explode('?text=', $preview['url'], 2)[1]) === $preview['message'] ? 'Coinciden exactamente' : 'No coinciden' }}.</p><p>Comprobar manualmente WhatsApp Web, Android e iOS sin enviar datos de clientes.</p></details>
+@endif
+<script>
+document.getElementById('wa-copy').addEventListener('click', async () => {
+    const status = document.getElementById('wa-copy-result');
+    try {
+        await navigator.clipboard.writeText(document.getElementById('wa-message').textContent);
+        const form = document.getElementById('wa-action');
+        const data = new FormData(form); data.set('accion', 'copiar');
+        const response = await fetch(form.action, {method: 'POST', body: data, headers: {'Accept': 'application/json'}});
+        status.textContent = response.ok ? 'Mensaje copiado; acción registrada.' : 'Mensaje copiado. Regenera la vista previa para registrar la acción.';
+    } catch (_) { status.textContent = 'No se pudo copiar. Selecciona el mensaje y cópialo manualmente.'; }
+});
+</script>
+@endsection

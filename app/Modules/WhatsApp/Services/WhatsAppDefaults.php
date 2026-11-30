@@ -7,6 +7,11 @@ class WhatsAppDefaults
     public static function templates(): array
     {
         return [
+            'consulta_cotizacion' => ['Consulta del cliente sobre cotización', "¡Hola, {{nombre_empresa}}! 👋\nQuisiera consultar mi cotización {{codigo_cotizacion}}.\n🌄 {{nombre_paquete}}"],
+            'consulta_reserva' => ['Consulta del cliente sobre reserva', "¡Hola, {{nombre_empresa}}! 👋\nQuisiera consultar mi reserva {{codigo_reserva}}.\n🌄 {{nombre_paquete}}"],
+            'consulta_pago' => ['Consulta del cliente sobre pago', "¡Hola, {{nombre_empresa}}! 👋\nQuisiera coordinar el pago de mi cotización {{codigo_cotizacion}}."],
+            'voucher_cliente' => ['Consulta del cliente sobre boleto', "¡Hola, {{nombre_empresa}}! 👋\n🎫 Quisiera consultar el boleto de mi reserva {{codigo_reserva}}."],
+            'itinerario_cliente' => ['Consulta del cliente sobre itinerario', "¡Hola, {{nombre_empresa}}! 👋\nQuisiera confirmar el itinerario de mi reserva {{codigo_reserva}}.\n🌄 {{nombre_paquete}}"],
             'atencion' => ['Atención al cliente', "¡Hola, {{nombre_empresa}}! 👋\nQuisiera recibir información turística.\n🕐 {{horario_atencion}}\n¡Gracias! 💚"],
             'consulta_paquete' => ['Consulta de paquete', "¡Hola, {{nombre_empresa}}! 👋\nMe interesa este paquete:\n📍 Destino: {{destino}}\n🌄 Paquete: {{nombre_paquete}}\nQuisiera conocer su disponibilidad y precio.\n¡Gracias! 💚"],
             'solicitar_cotizacion' => ['Solicitud de cotización', "¡Hola, {{nombre_empresa}}! 👋\nQuisiera solicitar una cotización:\n🌄 Paquete: {{nombre_paquete}}\n📍 Destino: {{destino}}\nQuedo atento a su orientación. 💚"],

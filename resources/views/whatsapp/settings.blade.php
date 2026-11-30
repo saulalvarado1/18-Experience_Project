@@ -8,6 +8,7 @@
     @if(config('whatsapp.test_mode')) <strong>Modo de pruebas: datos ficticios y destinatario técnico.</strong> @endif
 </div>
 <a href="{{ route('whatsapp.history') }}" class="btn btn-outline-primary mb-3">Historial de actividad</a>
+@if($available && config('whatsapp.test_mode'))<a href="{{ route('whatsapp.preview', 'diagnostico') }}" class="btn btn-outline-success mb-3">Diagnóstico Unicode con datos ficticios</a>@endif
 <form action="{{ route('whatsapp.settings.update') }}" method="POST" class="card border-0 shadow-sm mb-4">
     @csrf @method('PUT')
     <div class="card-body row g-3">

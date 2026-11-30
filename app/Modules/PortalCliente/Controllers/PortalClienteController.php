@@ -12,7 +12,6 @@ use App\Modules\Finanzas\Services\PagoService;
 use App\Modules\Ventas\Models\Cotizacion;
 use App\Modules\Ventas\Models\Reserva;
 use App\Modules\Ventas\Services\CotizacionService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -200,20 +199,7 @@ class PortalClienteController extends Controller
             ])
             ->findOrFail($id);
 
-        $logoPath = public_path('img/logo-18-grados-sur.png');
-        $logoBase64 = '';
-        if (file_exists($logoPath)) {
-            $logoBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
-        }
-
-        $pdf = Pdf::loadView('portal.voucher-pdf', [
-            'reserva' => $reserva,
-            'logoBase64' => $logoBase64,
-        ]);
-
-        $pdf->setPaper('a4', 'portrait');
-
-        return $pdf->download("Voucher_Viaje_{$reserva->codigo}.pdf");
+        return app(\App\Modules\Ventas\Services\ReservaVoucherService::class)->download($reserva);
     }
 
     public function subirPago(Request $request)
