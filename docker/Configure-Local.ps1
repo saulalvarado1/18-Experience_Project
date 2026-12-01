@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$OutputPath = '.env.docker',
     [ValidatePattern('^[a-z0-9][a-z0-9_-]*$')][string]$ProjectName = '18experience',
     [ValidateRange(1024,65535)][int]$AppPort = 8000,

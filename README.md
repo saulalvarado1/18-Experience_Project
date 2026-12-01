@@ -26,6 +26,8 @@ La instalación nueva carga el esquema y catálogos base, sin importar usuarios 
 
 No ejecutar una importación completa sobre bases existentes ni usar `down -v` para resolver errores. [Instalación, actualización, recuperación y rotación segura](Documentacion/DOCKER_SEGURO.md).
 
+Las cifras antiguas del resumen son históricas; [resultados ejecutados de estabilización, regresión y persistencia](Documentacion/ESTABILIZACION_EVIDENCIAS.md).
+
 ```bash
 # Iniciar contenedores en segundo plano
 powershell -ExecutionPolicy Bypass -File docker/Configure-Local.ps1

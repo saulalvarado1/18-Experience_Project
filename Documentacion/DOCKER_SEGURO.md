@@ -34,6 +34,8 @@ docker compose --env-file .env.docker.prueba up -d --build
 
 Elegir puertos libres. El proyecto aísla contenedores, red y volúmenes. Conservar el mismo archivo: cambiar COMPOSE_PROJECT_NAME puede crear otra base y aparentar pérdida de datos. Las dependencias se instalan desde composer.lock y el código se incorpora al construir; reconstruir después de modificarlo. El árbol del host con `.env`, cachés y vendor no se monta. PostgreSQL y storage persisten en volúmenes.
 
+Si Docker rechaza publicar 5433, comprobar si PostgreSQL de Windows u otro proceso ya lo utiliza. Elegir otro DbPort al generar un archivo nuevo o cambiar solamente DB_FORWARD_PORT del archivo existente, conservando APP_KEY y DB_PASSWORD. No desactivar servicios, firewall ni protecciones para forzar ese puerto.
+
 La base nueva no contiene usuarios. Opcional, solo para demostración local sin cuentas:
 
 ```powershell
@@ -86,10 +88,12 @@ Webhooks: generar otra credencial fuera de Git, coordinar proveedor y entorno, v
 
 ## Pruebas aisladas
 
-No usar DB_DATABASE operativa. Crear una base terminada en _test, restaurar exclusivamente el fixture de pruebas, aplicar los incrementos y DemoTacnaSeeder con DB_DATABASE explícito. El fixture heredado está en docker/postgres/init/01-db_18_experience.sql; no es la fuente de datos de una instalación nueva.
+No usar DB_DATABASE operativa. El preparador crea una base nueva terminada en _test, restaura exclusivamente el fixture de pruebas y aplica los incrementos y DemoTacnaSeeder con DB_DATABASE explícito. Rechaza bases existentes; elegir otro nombre para otra ejecución, sin borrar las anteriores. El fixture heredado está en docker/postgres/init/01-db_18_experience.sql; no es la fuente de datos de una instalación nueva.
 
 ```powershell
-# Requiere base _test previamente creada e inicializada.
+powershell -ExecutionPolicy Bypass -File docker/Prepare-TestDatabase.ps1 -EnvFile .env.docker -Database db_18exp_regresion_test -RunTests
+
+# Para repetir la suite sobre esa base ya preparada:
 docker compose --env-file .env.docker exec -T --user www-data -e APP_ENV=testing -e DB_DATABASE=db_18exp_regresion_test app php tests/Support/verify-incremental.php
 docker compose --env-file .env.docker exec -T --user www-data -e APP_ENV=testing -e DB_DATABASE=db_18exp_regresion_test app php vendor/phpunit/phpunit/phpunit
 ```

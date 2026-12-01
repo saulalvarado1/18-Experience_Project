@@ -1,10 +1,14 @@
 <?php
 
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+
 // Prueba de instalación: se ejecuta explícitamente en una base aislada terminada en _test.
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-$db = Illuminate\Support\Facades\DB::connection();
+$app->make(Kernel::class)->bootstrap();
+$db = DB::connection();
 if (! $app->environment('testing') || ! str_ends_with($db->getDatabaseName(), '_test')) {
     fwrite(STDERR, "Solo se permite APP_ENV=testing y una base con sufijo _test.\n");
     exit(1);
@@ -28,7 +32,7 @@ function digestTables($db, ?array $columns = null): array
     return [$columns, $hashes];
 }
 [$columns, $before] = digestTables($db);
-if (Illuminate\Support\Facades\Artisan::call('app:database-upgrade', ['--yes' => true]) !== 0) {
+if (Artisan::call('app:database-upgrade', ['--yes' => true]) !== 0) {
     fwrite(STDERR, "Falló la primera actualización.\n");
     exit(1);
 }
@@ -38,7 +42,7 @@ if ($before !== $after) {
     exit(1);
 }
 [, $first] = digestTables($db);
-if (Illuminate\Support\Facades\Artisan::call('app:database-upgrade', ['--yes' => true]) !== 0) {
+if (Artisan::call('app:database-upgrade', ['--yes' => true]) !== 0) {
     exit(1);
 }
 [, $second] = digestTables($db);

@@ -1,4 +1,4 @@
-param([string]$EnvFile = '.env.docker')
+﻿param([string]$EnvFile = '.env.docker')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
