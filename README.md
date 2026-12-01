@@ -22,6 +22,10 @@ Sistema integral de gestión para la agencia de viajes y operador turístico **1
 
 ## 🐳 Ejecución con Docker
 
+La instalación nueva carga el esquema y catálogos base, sin importar usuarios ni ventas del respaldo histórico. Para una demostración local sin usuarios, ejecutar `docker compose --env-file .env.docker exec app php artisan app:demo-setup`; las cuentas ficticias usan la contraseña aleatoria de `LOCAL_DEMO_PASSWORD` del archivo local ignorado. No se sobrescriben cuentas existentes.
+
+No ejecutar una importación completa sobre bases existentes ni usar `down -v` para resolver errores. [Instalación, actualización, recuperación y rotación segura](Documentacion/DOCKER_SEGURO.md).
+
 ```bash
 # Iniciar contenedores en segundo plano
 powershell -ExecutionPolicy Bypass -File docker/Configure-Local.ps1
@@ -32,7 +36,3 @@ docker compose --env-file .env.docker exec app php artisan app:database-check
 # Acceder al sistema
 http://localhost:8000
 ```
-
-La instalación nueva carga el esquema y catálogos base, sin importar usuarios ni ventas del respaldo histórico. Para una demostración local sin usuarios, ejecutar `docker compose --env-file .env.docker exec app php artisan app:demo-setup`; las cuentas ficticias usan la contraseña aleatoria de `LOCAL_DEMO_PASSWORD` del archivo local ignorado. No se sobrescriben cuentas existentes.
-
-No ejecutar una importación completa sobre bases existentes ni usar `down -v` para resolver errores. [Instalación, actualización, recuperación y rotación segura](Documentacion/DOCKER_SEGURO.md).
