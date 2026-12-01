@@ -17,12 +17,12 @@ class RecomendadorIaService
     public function obtenerContextoTuristico(): array
     {
         $destinos = Destino::where('activo', true)
-            ->select('id_destino', 'nombre', 'descripcion', 'ubicacion', 'altitud_msnm', 'temporada_recomendada', 'recomendaciones')
+            ->select('id_destino', 'nombre', 'descripcion', 'ubicacion', 'altitud_msnm', 'como_llegar', 'temporada_recomendada', 'recomendaciones', 'latitud', 'longitud', 'radio_zona_m')
             ->get();
 
         $tours = ProductoTuristico::where('activo', true)
             ->with(['destinos' => function ($q) {
-                $q->select('destino.id_destino', 'nombre', 'altitud_msnm');
+                $q->select('destino.id_destino', 'nombre', 'altitud_msnm', 'latitud', 'longitud', 'radio_zona_m');
             }])
             ->select('id_producto', 'codigo', 'nombre', 'tipo_producto', 'descripcion', 'duracion_dias', 'precio_base', 'minimo_pasajeros')
             ->get();
@@ -63,7 +63,7 @@ class RecomendadorIaService
         }
 
         $contexto = $this->obtenerContextoTuristico();
-        $apiKey = env('GEMINI_API_KEY') ?: config('services.gemini.key');
+        $apiKey = config('services.gemini.key');
         $categoria = $this->clasificarCategoria($mensajeLimpio);
 
         // 1. Si hay API key de Gemini configurada, intentamos consultar el LLM
@@ -235,7 +235,7 @@ REGLAS OBLIGATORIAS:
 7. Al final de tu respuesta, en una línea separada, incluye la etiqueta: [TOURS_SUGERIDOS: id1, id2] con los IDs numéricos de los tours recomendados.
 PROMPT;
 
-        $modelo = env('GEMINI_MODEL') ?: config('services.gemini.model', 'gemini-3.1-flash-lite');
+        $modelo = config('services.gemini.model', 'gemini-3.1-flash-lite');
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$modelo}:generateContent?key={$apiKey}";
 
         $response = Http::timeout(10)->post($url, [
@@ -270,12 +270,16 @@ PROMPT;
                     $toursRecomendados = $this->extraerToursPorNombre($textoGenerado, $contexto['tours']);
                 }
 
+                $destinosMencionados = $this->extraerDestinosMencionados($textoGenerado, $contexto['destinos']);
+                $destinosIds = $this->resolverDestinosIds($toursRecomendados, $textoGenerado, $contexto['destinos']);
+
                 return [
                     'exito' => true,
                     'respuesta' => $textoGenerado,
                     'tours' => $toursRecomendados,
-                    'destinos' => $this->extraerDestinosMencionados($textoGenerado, $contexto['destinos']),
-                    'motor' => 'Google Gemini 1.5 Flash (Online)',
+                    'destinos' => $destinosMencionados,
+                    'destinos_ids' => $destinosIds,
+                    'motor' => "Google Gemini ({$modelo})",
                 ];
             }
         }
@@ -369,13 +373,35 @@ PROMPT;
 
         $parrafos[] = "¿Te gustaría que preparemos una cotización formal para las fechas de tu viaje?";
 
+        $toursLista = $toursElegidos->values()->all();
+        $destinosIds = $destinosElegidos->pluck('id_destino')
+            ->merge(collect($toursLista)->flatMap(fn($t) => $t->destinos->pluck('id_destino')))
+            ->unique()
+            ->values()
+            ->all();
+
         return [
             'exito' => true,
             'respuesta' => implode("\n\n", $parrafos),
-            'tours' => $toursElegidos->values()->all(),
-            'destinos' => $destinosElegidos->pluck('nombre')->all(),
+            'tours' => $toursLista,
+            'destinos' => $destinosElegidos->pluck('nombre')->unique()->values()->all(),
+            'destinos_ids' => $destinosIds,
             'motor' => 'Motor Heurístico 18 Experience (Offline)',
         ];
+    }
+
+    protected function resolverDestinosIds(array $toursRecomendados, string $texto, $destinos): array
+    {
+        $ids = collect($toursRecomendados)
+            ->flatMap(fn($t) => $t->destinos ? $t->destinos->pluck('id_destino') : collect());
+
+        foreach ($destinos as $d) {
+            if (stripos($texto, $d->nombre) !== false) {
+                $ids->push($d->id_destino);
+            }
+        }
+
+        return $ids->unique()->values()->all();
     }
 
     protected function extraerToursPorNombre(string $texto, $tours): array

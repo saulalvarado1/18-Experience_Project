@@ -45,7 +45,9 @@ class CatalogoService
             throw new \InvalidArgumentException('Ya existe un destino registrado con ese nombre.');
         }
 
-        return DB::transaction(function () use ($datos, $nombre, $idUsuario) {
+        $geo = $this->normalizarGeolocalizacion($datos);
+
+        return DB::transaction(function () use ($datos, $nombre, $geo, $idUsuario) {
             $destino = Destino::create([
                 'nombre' => $nombre,
                 'descripcion' => $datos['descripcion'] ?? null,
@@ -54,6 +56,9 @@ class CatalogoService
                 'como_llegar' => $datos['como_llegar'] ?? null,
                 'temporada_recomendada' => $datos['temporada_recomendada'] ?? null,
                 'recomendaciones' => $datos['recomendaciones'] ?? null,
+                'latitud' => $geo['latitud'],
+                'longitud' => $geo['longitud'],
+                'radio_zona_m' => $geo['radio_zona_m'],
                 'activo' => true,
             ]);
 
@@ -76,7 +81,9 @@ class CatalogoService
             throw new \InvalidArgumentException('Ya existe otro destino con ese nombre.');
         }
 
-        return DB::transaction(function () use ($destino, $datos, $nombre, $idUsuario) {
+        $geo = $this->normalizarGeolocalizacion($datos, $destino);
+
+        return DB::transaction(function () use ($destino, $datos, $nombre, $geo, $idUsuario) {
             $destino->update([
                 'nombre' => $nombre,
                 'descripcion' => $datos['descripcion'] ?? null,
@@ -85,12 +92,75 @@ class CatalogoService
                 'como_llegar' => $datos['como_llegar'] ?? null,
                 'temporada_recomendada' => $datos['temporada_recomendada'] ?? null,
                 'recomendaciones' => $datos['recomendaciones'] ?? null,
+                'latitud' => $geo['latitud'],
+                'longitud' => $geo['longitud'],
+                'radio_zona_m' => $geo['radio_zona_m'],
             ]);
 
             Auditoria::registrar($idUsuario, 'EDITAR_DESTINO', 'destino', $destino->id_destino, "Destino actualizado: {$nombre}");
 
             return $destino;
         });
+    }
+
+    private function normalizarGeolocalizacion(array $datos, ?Destino $actual = null): array
+    {
+        $tieneLat = array_key_exists('latitud', $datos);
+        $tieneLng = array_key_exists('longitud', $datos);
+        $tieneRadio = array_key_exists('radio_zona_m', $datos);
+
+        // Si el formulario/llamada no envió campos de geolocalización, preservar los existentes en edición
+        if (!$tieneLat && !$tieneLng) {
+            return [
+                'latitud' => $actual?->latitud,
+                'longitud' => $actual?->longitud,
+                'radio_zona_m' => $tieneRadio && $datos['radio_zona_m'] !== '' && $datos['radio_zona_m'] !== null
+                    ? (int) $datos['radio_zona_m']
+                    : ($actual?->radio_zona_m ?? 1500),
+            ];
+        }
+
+        $rawLat = isset($datos['latitud']) ? trim((string) $datos['latitud']) : '';
+        $rawLng = isset($datos['longitud']) ? trim((string) $datos['longitud']) : '';
+
+        if ($rawLat === '' && $rawLng === '') {
+            $lat = null;
+            $lng = null;
+        } elseif ($rawLat === '' || $rawLng === '') {
+            throw new \InvalidArgumentException('Si ingresa coordenadas del mapa, debe indicar tanto la latitud como la longitud.');
+        } else {
+            if (!is_numeric($rawLat) || !is_numeric($rawLng)) {
+                throw new \InvalidArgumentException('La latitud y longitud deben ser valores numéricos válidos.');
+            }
+            $lat = round((float) $rawLat, 6);
+            $lng = round((float) $rawLng, 6);
+
+            if ($lat < -90 || $lat > 90) {
+                throw new \InvalidArgumentException('La latitud debe estar entre -90 y 90 grados.');
+            }
+            if ($lng < -180 || $lng > 180) {
+                throw new \InvalidArgumentException('La longitud debe estar entre -180 y 180 grados.');
+            }
+        }
+
+        $rawRadio = isset($datos['radio_zona_m']) ? trim((string) $datos['radio_zona_m']) : '';
+        if ($rawRadio === '') {
+            $radio = $actual?->radio_zona_m ?? 1500;
+        } else {
+            if (!is_numeric($rawRadio)) {
+                throw new \InvalidArgumentException('El radio de zona debe ser un número entero en metros.');
+            }
+            $radio = (int) $rawRadio;
+            if ($radio < 200 || $radio > 50000) {
+                throw new \InvalidArgumentException('El radio de zona debe estar entre 200 y 50,000 metros.');
+            }
+        }
+
+        return [
+            'latitud' => $lat,
+            'longitud' => $lng,
+            'radio_zona_m' => $radio,
+        ];
     }
 
     public function cambiarEstadoDestino(int $id, bool $activo, int $idUsuario): Destino

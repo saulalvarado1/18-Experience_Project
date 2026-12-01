@@ -3,6 +3,19 @@
 @section('title', 'Destinos')
 @section('page_title', 'Destinos')
 
+@section('styles')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<style>
+    #mapaSelectorDestino {
+        height: 220px;
+        border-radius: 10px;
+        border: 1px solid #dee2e6;
+        background: #f1f5f9;
+        z-index: 1;
+    }
+</style>
+@endsection
+
 @section('content')
 <div class="container-fluid">
     <div class="mb-4">
@@ -62,7 +75,14 @@
                             <tr>
                                 <td class="ps-4 fw-semibold text-muted">#{{ $d->id_destino }}</td>
                                 <td class="fw-bold text-dark">{{ $d->nombre }}</td>
-                                <td><i class="bi bi-geo-alt text-danger me-1"></i> {{ $d->ubicacion ?? '—' }}</td>
+                                <td>
+                                    <i class="bi bi-geo-alt text-danger me-1"></i> {{ $d->ubicacion ?? '—' }}
+                                    @if ($d->latitud !== null && $d->longitud !== null)
+                                        <span class="badge bg-success bg-opacity-10 text-success ms-1" title="Ubicado en el mapa ({{ $d->latitud }}, {{ $d->longitud }})">
+                                            <i class="bi bi-pin-map-fill"></i> Mapa
+                                        </span>
+                                    @endif
+                                </td>
                                 <td>{{ $d->altitud_msnm ? number_format($d->altitud_msnm, 0) . ' msnm' : '—' }}</td>
                                 <td><span class="badge bg-light text-dark border">{{ $d->temporada_recomendada ?? 'Todo el año' }}</span></td>
                                 <td class="text-center">
@@ -151,6 +171,39 @@
                         <label class="form-label small fw-semibold">Recomendaciones para el Turista</label>
                         <textarea class="form-control" name="recomendaciones" id="dest_recomendaciones" rows="2" placeholder="Llevar ropa abrigadora, bloqueador, pastillas para la altura..."></textarea>
                     </div>
+
+                    <!-- Geolocalización opcional para el Mapa de Zonas -->
+                    <div class="border rounded-3 p-3 bg-light bg-opacity-50">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label small fw-bold text-dark mb-0">
+                                <i class="bi bi-pin-map-fill text-teal me-1" style="color: #0f766e;"></i> Ubicación en el Mapa de Zonas (Opcional)
+                            </label>
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="limpiarCoordenadasDestino()">
+                                <i class="bi bi-x-circle me-1"></i> Quitar pin
+                            </button>
+                        </div>
+                        <small class="text-muted d-block mb-2" style="font-size: 0.75rem;">
+                            Haz clic en el mapa para marcar la zona del destino en Tacna, o deja los campos vacíos si aún no tienes las coordenadas.
+                        </small>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-4">
+                                <input type="number" step="0.000001" min="-90" max="90" class="form-control form-control-sm" name="latitud" id="dest_latitud" placeholder="Latitud (ej. -17.878300)">
+                            </div>
+                            <div class="col-md-4">
+                                <input type="number" step="0.000001" min="-180" max="180" class="form-control form-control-sm" name="longitud" id="dest_longitud" placeholder="Longitud (ej. -70.111900)">
+                            </div>
+                            <div class="col-md-4">
+                                <div class="input-group input-group-sm">
+                                    <input type="number" min="200" max="50000" step="100" class="form-control" name="radio_zona_m" id="dest_radio_zona" placeholder="1500" value="1500">
+                                    <span class="input-group-text">m zona</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="mapaSelectorDestino"></div>
+                        <div id="mapaSelectorOffline" class="d-none small text-muted text-center py-3">
+                            <i class="bi bi-wifi-off me-1"></i> Mapa interactivo no disponible sin conexión. Puedes ingresar latitud y longitud manualmente.
+                        </div>
+                    </div>
                 </div>
 
                 <div class="modal-footer bg-light">
@@ -164,12 +217,108 @@
 @endsection
 
 @section('scripts')
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
+    const TACNA_CENTRO = [-17.75, -70.18];
+    let mapaSelector = null;
+    let marcadorSelector = null;
+    let circuloSelector = null;
+
+    function inicializarMapaSelector() {
+        const cont = document.getElementById('mapaSelectorDestino');
+        const aviso = document.getElementById('mapaSelectorOffline');
+
+        if (typeof L === 'undefined') {
+            cont.classList.add('d-none');
+            aviso.classList.remove('d-none');
+            return;
+        }
+
+        if (!mapaSelector) {
+            mapaSelector = L.map('mapaSelectorDestino').setView(TACNA_CENTRO, 9);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap',
+                maxZoom: 18
+            }).addTo(mapaSelector);
+
+            mapaSelector.on('click', function (e) {
+                const lat = Number(e.latlng.lat.toFixed(6));
+                const lng = Number(e.latlng.lng.toFixed(6));
+                document.getElementById('dest_latitud').value = lat;
+                document.getElementById('dest_longitud').value = lng;
+                actualizarPinSelector(lat, lng);
+            });
+        }
+
+        setTimeout(() => {
+            mapaSelector.invalidateSize();
+            const latVal = parseFloat(document.getElementById('dest_latitud').value);
+            const lngVal = parseFloat(document.getElementById('dest_longitud').value);
+            if (!isNaN(latVal) && !isNaN(lngVal)) {
+                actualizarPinSelector(latVal, lngVal, true);
+            } else {
+                quitarCapasSelector();
+                mapaSelector.setView(TACNA_CENTRO, 9);
+            }
+        }, 180);
+    }
+
+    function actualizarPinSelector(lat, lng, centrar = false) {
+        if (!mapaSelector || typeof L === 'undefined') return;
+        const radio = parseInt(document.getElementById('dest_radio_zona').value, 10) || 1500;
+
+        quitarCapasSelector();
+        marcadorSelector = L.marker([lat, lng]).addTo(mapaSelector);
+        circuloSelector = L.circle([lat, lng], {
+            radius: radio,
+            color: '#0f766e',
+            fillColor: '#14b8a6',
+            fillOpacity: 0.2,
+            weight: 2
+        }).addTo(mapaSelector);
+
+        if (centrar) {
+            mapaSelector.setView([lat, lng], 12);
+        }
+    }
+
+    function quitarCapasSelector() {
+        if (marcadorSelector && mapaSelector) {
+            mapaSelector.removeLayer(marcadorSelector);
+            marcadorSelector = null;
+        }
+        if (circuloSelector && mapaSelector) {
+            mapaSelector.removeLayer(circuloSelector);
+            circuloSelector = null;
+        }
+    }
+
+    function limpiarCoordenadasDestino() {
+        document.getElementById('dest_latitud').value = '';
+        document.getElementById('dest_longitud').value = '';
+        document.getElementById('dest_radio_zona').value = '1500';
+        quitarCapasSelector();
+    }
+
+    document.getElementById('modalDestino').addEventListener('shown.bs.modal', inicializarMapaSelector);
+
+    ['dest_latitud', 'dest_longitud', 'dest_radio_zona'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+            const lat = parseFloat(document.getElementById('dest_latitud').value);
+            const lng = parseFloat(document.getElementById('dest_longitud').value);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                actualizarPinSelector(lat, lng, true);
+            }
+        });
+    });
+
     function prepararNuevoDestino() {
         document.getElementById('modalDestinoTitulo').innerText = 'Registrar Destino Turístico';
         document.getElementById('formDestino').action = '{{ route('destinos.store') }}';
         document.getElementById('formDestinoMethod').value = 'POST';
         document.getElementById('formDestino').reset();
+        document.getElementById('dest_radio_zona').value = '1500';
+        quitarCapasSelector();
     }
 
     function editarDestino(d) {
@@ -184,6 +333,9 @@
         document.getElementById('dest_descripcion').value = d.descripcion || '';
         document.getElementById('dest_como_llegar').value = d.como_llegar || '';
         document.getElementById('dest_recomendaciones').value = d.recomendaciones || '';
+        document.getElementById('dest_latitud').value = d.latitud ?? '';
+        document.getElementById('dest_longitud').value = d.longitud ?? '';
+        document.getElementById('dest_radio_zona').value = d.radio_zona_m ?? 1500;
 
         new bootstrap.Modal(document.getElementById('modalDestino')).show();
     }
