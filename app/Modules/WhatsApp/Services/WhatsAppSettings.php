@@ -19,8 +19,12 @@ class WhatsAppSettings
 
     public function assertEnabled(): WhatsAppSetting
     {
+        // El módulo apagado no debe añadir dependencia de la BD al acceso público.
+        if (! config('whatsapp.enabled')) {
+            throw new InvalidArgumentException('WhatsApp está desactivado.');
+        }
         $settings = $this->current();
-        if (! config('whatsapp.enabled') || ! $settings->activo) {
+        if (! $settings->activo) {
             throw new InvalidArgumentException('WhatsApp está desactivado.');
         }
         if (config('whatsapp.provider') !== 'click_to_chat' || config('whatsapp.cloud.enabled')
