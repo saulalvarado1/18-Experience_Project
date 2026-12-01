@@ -9,6 +9,8 @@
 **/.env
 **/.env.*
 vendor
+.phpunit.result.cache
+.phpunit.cache
 node_modules
 auth.json
 **/auth.json

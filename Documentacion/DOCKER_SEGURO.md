@@ -90,11 +90,13 @@ No usar DB_DATABASE operativa. Crear una base terminada en _test, restaurar excl
 
 ```powershell
 # Requiere base _test previamente creada e inicializada.
-docker compose --env-file .env.docker exec -T -e APP_ENV=testing -e DB_DATABASE=db_18exp_regresion_test app php tests/Support/verify-incremental.php
-docker compose --env-file .env.docker exec -T -e APP_ENV=testing -e DB_DATABASE=db_18exp_regresion_test app php vendor/phpunit/phpunit/phpunit
+docker compose --env-file .env.docker exec -T --user www-data -e APP_ENV=testing -e DB_DATABASE=db_18exp_regresion_test app php tests/Support/verify-incremental.php
+docker compose --env-file .env.docker exec -T --user www-data -e APP_ENV=testing -e DB_DATABASE=db_18exp_regresion_test app php vendor/phpunit/phpunit/phpunit
 ```
 
 verify-incremental rechaza producción y nombres sin _test; compara conteos/hashes de columnas originales y comprueba que repetir los incrementos no modifica registros. Los resultados reales se entregan en el informe, sin imponer una cifra artificial.
+
+PHPUnit fuerza los valores de pruebas tanto en env como en server, porque Docker también expone variables a $_SERVER y Laravel consulta ese adaptador primero. Se mantienen los límites HTTP reales, pero caché/sesiones/correo se aíslan en memoria. Ejecutar mantenimiento y pruebas como www-data evita crear archivos de caché propiedad de root que Apache no pueda actualizar.
 
 ## WhatsApp: validación manual pendiente
 

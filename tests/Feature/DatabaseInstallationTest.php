@@ -9,6 +9,15 @@ use Tests\TestCase;
 
 class DatabaseInstallationTest extends TestCase
 {
+    public function test_el_entorno_de_pruebas_aisla_cache_sesion_correo_y_cola(): void
+    {
+        $this->assertTrue(app()->environment('testing'));
+        $this->assertSame('array', config('cache.default'));
+        $this->assertSame('array', config('session.driver'));
+        $this->assertSame('array', config('mail.default'));
+        $this->assertSame('sync', config('queue.default'));
+    }
+
     public function test_reconoce_un_esquema_completo_y_la_comprobacion_termina_correctamente(): void
     {
         $this->assertTrue(app(DatabaseInstallation::class)->ready());

@@ -27,13 +27,13 @@ class CreateLocalDemo extends Command
         }
         DB::transaction(function () use ($password) {
             foreach (['GERENTE' => 'admin', 'COUNTER' => 'counter1', 'CONTABILIDAD' => 'contabilidad1', 'CLIENTE' => 'cliente_demo'] as $role => $username) {
-                $person = Persona::create(['tipo_documento' => 'PASAPORTE', 'numero_documento' => 'DEMO-'.$role, 'nombres' => 'Cuenta de demostración', 'apellidos' => $role, 'correo' => $username.'@example.invalid', 'activo' => true]);
+                $person = Persona::create(['tipo_documento' => 'PASAPORTE', 'numero_documento' => 'DEMO'.$role, 'nombres' => 'Cuenta de demostración', 'apellidos' => $role, 'correo' => $username.'@example.invalid', 'activo' => true]);
                 Usuario::create(['id_persona' => $person->id_persona, 'id_rol' => Rol::where('nombre', $role)->firstOrFail()->id_rol, 'nombre_usuario' => $username, 'password_hash' => app(PasswordService::class)->hash($password), 'activo' => true, 'fecha_creacion' => now()]);
                 if ($role === 'CLIENTE') {
                     Cliente::create(['id_persona' => $person->id_persona, 'fecha_registro' => now(), 'tipo_cliente' => 'DIRECTO', 'activo' => true]);
                 }
             }
-            $person = Persona::create(['tipo_documento' => 'PASAPORTE', 'numero_documento' => 'DEMO-OTRO', 'nombres' => 'Otro cliente ficticio', 'apellidos' => 'Demostración', 'correo' => 'otro@example.invalid', 'activo' => true]);
+            $person = Persona::create(['tipo_documento' => 'PASAPORTE', 'numero_documento' => 'DEMOOTRO', 'nombres' => 'Otro cliente ficticio', 'apellidos' => 'Demostración', 'correo' => 'otro@example.invalid', 'activo' => true]);
             Cliente::create(['id_persona' => $person->id_persona, 'fecha_registro' => now(), 'tipo_cliente' => 'DIRECTO', 'activo' => true]);
             (new DemoTacnaSeeder)->run();
         });
