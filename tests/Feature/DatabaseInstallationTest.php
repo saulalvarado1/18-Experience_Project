@@ -133,4 +133,20 @@ class DatabaseInstallationTest extends TestCase
         $this->assertSame(1, Artisan::call('app:database-upgrade'));
         $this->assertSame($before, DB::table('auditoria')->count());
     }
+
+    public function test_actualizacion_conserva_geolocalizacion_vacia_y_personalizada(): void
+    {
+        DB::beginTransaction();
+        try {
+            $id = DB::table('destino')->orderBy('id_destino')->value('id_destino');
+            DB::table('destino')->where('id_destino', $id)->update(['latitud' => null, 'longitud' => -70.123456, 'radio_zona_m' => 1733]);
+            $before = (array) DB::table('destino')->where('id_destino', $id)->first();
+            app(DatabaseInstallation::class)->upgrade();
+            $this->assertSame($before, (array) DB::table('destino')->where('id_destino', $id)->first());
+            app(DatabaseInstallation::class)->upgrade();
+            $this->assertSame($before, (array) DB::table('destino')->where('id_destino', $id)->first());
+        } finally {
+            DB::rollBack();
+        }
+    }
 }

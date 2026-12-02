@@ -42,7 +42,7 @@ class DatabaseInstallation
         }
         // Lista explícita: nunca reimportar el snapshot ni corregir fechas históricas automáticamente.
         DB::transaction(function () {
-            $scripts = array_merge(['2026_11_12_composicion_producto', '2026_11_12_devoluciones_pago', '2026_11_12_pasarela_online', '2026_11_26_asistente_ia_log', '2026_12_01_destinos_geolocalizacion'], array_keys(self::OPTIONAL_SCHEMAS));
+            $scripts = array_merge(['2026_11_12_composicion_producto', '2026_11_12_devoluciones_pago', '2026_11_12_pasarela_online', '2026_11_26_asistente_ia_log', '2026_12_02_destinos_geolocalizacion_estructura'], array_keys(self::OPTIONAL_SCHEMAS));
             foreach ($scripts as $name) {
                 $path = database_path('sql/'.$name.'.sql');
                 if (is_file($path)) {
