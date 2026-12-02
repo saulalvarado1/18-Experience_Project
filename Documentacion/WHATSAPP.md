@@ -203,7 +203,7 @@ El enlace alternativo sigue siendo Click to Chat. No activa Cloud API ni requier
 
 La vista previa conserva **Abrir WhatsApp** y **Copiar mensaje**, e incorpora **Abrir conversación sin mensaje**. La tercera acción utiliza el mismo teléfono autorizado, sin parámetro `text`, y permite pegar manualmente el contenido. Las tres acciones revalidan configuración, permisos, estado y fingerprint; las acciones POST conservan CSRF. Las aperturas se registran como `REDIRECCION_SOLICITADA`, que no acredita apertura efectiva, envío, entrega ni lectura.
 
-Regresión ejecutada: rama WhatsApp 228 pruebas/925 aserciones; estabilización 134/555; árbol temporal con origin/main `8a512db` y resolución de compatibilidad 259/1210; instalación Docker aislada 259/1210. Sin fallos ni omisiones. Los resultados de 192/798 y 200/829 son históricos. Los avisos simulados de Culqi y DomPDF pertenecen a pruebas de fallo controlado; no representan operaciones reales.
+Regresión ejecutada: rama WhatsApp 228 pruebas/925 aserciones; estabilización 135/557; árbol temporal con el último origin/main `f39fae6` y resolución de compatibilidad 260/1212; instalación Docker aislada 260/1212. Sin fallos ni omisiones. Los resultados de 192/798 y 200/829 son históricos. Los avisos simulados de Culqi y DomPDF pertenecen a pruebas de fallo controlado; no representan operaciones reales.
 
 La rama principal remota incorpora ahora los PR aprobados de lista de espera, reprogramaciones, asistencia y RF06–RF10. La corrección de RF08/CU15 de `main` exige salida para TOUR_LOCAL y utiliza `COT-AAAAMMDD-HHMMSS-XXXX`; sus pruebas pasaron en la combinación. Los fixtures WhatsApp aportan una salida futura y no relajan estas reglas. El mapa turístico, Inti y los flujos originales se mantienen.
 

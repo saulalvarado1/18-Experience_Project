@@ -112,3 +112,29 @@ git push -u origin feature/whatsapp-integration
 ```
 
 El comando de push se entrega para ejecución posterior; no se ejecutó. No se propone ninguna fusión automática con main. La matriz WA-01 a WA-15, permisos, rutas, instalación y pruebas exactas están en [WHATSAPP.md](WHATSAPP.md).
+
+
+## Cierre revisado del 02/12/2026
+
+Se reemplazó el enlace por `https://api.whatsapp.com/send` tras la evidencia humana aportada por la propietaria. No se deduce una causa interna de WhatsApp. El diagnóstico ahora analiza `phone` y `text` con `parse_str`, sin una segunda decodificación; no expone teléfono ni URL completa. Se mantiene Click to Chat y Cloud API bloqueada.
+
+| Validación actual | Pruebas | Aserciones | Errores/fallos/omisiones |
+|---|---:|---:|---:|
+| Rama WhatsApp | 228 | 925 | 0/0/0 |
+| Rama de estabilización | 135 | 557 | 0/0/0 |
+| Árbol temporal con origin/main f39fae6 | 260 | 1212 | 0/0/0 |
+| Docker aislado, imagen construida desde el árbol resuelto | 260 | 1212 | 0/0/0 |
+
+Se ejecutaron además 37 comprobaciones HTTP locales, compilación Blade, listado de rutas, Pint de los 32 archivos pertinentes, sintaxis/UTF-8 de 152 archivos PHP, sintaxis de tres scripts shell y tres PowerShell, y diff --check. Los errores simulados de pasarela y DomPDF son escenarios deliberados de las pruebas.
+
+La actualización incremental corregida conserva las coordenadas vacías o personalizadas: el llenado de coordenadas de referencia pertenece a la instalación nueva. Durante la verificación local se detectó el llenado no deseado de tres destinos; se restituyeron únicamente latitud/longitud/radio desde el respaldo y se comprobó la conservación de los registros anteriores. Una copia aislada del respaldo real pasó dos actualizaciones idénticas. Los nuevos incrementos de comprobantes, lista de espera, reprogramaciones y asistencia crean seis tablas sin eliminar registros.
+
+La instalación aislada tiene 30 tablas, dos vistas, cuatro cuentas ficticias y 19 plantillas. La comparación antes/después de reiniciar PostgreSQL y Laravel fue idéntica. El entorno de localhost:8000 conserva volumen, contenedor PostgreSQL, usuarios, contraseñas y datos previos; solo cambia el código de Laravel y añade los incrementos/datos ficticios necesarios. Su número comercial sigue vacío, el número técnico permanece exclusivamente en configuración local y la caché está activa.
+
+Los 15 commits originales siguen presentes. GitHub vincula sus autores con anaesteban1; los commits nuevos usan esa misma identidad y correo. origin/main avanzó e incorpora los cinco PR aprobados; los cuatro informes FD01–FD04 se preservan sin modificar. No se incorporan ramas independientes no aprobadas, no se publica ni fusiona main y no se reescribe historial.
+
+La combinación requiere resolver README, entrypoint y fixture PostgreSQL. La resolución y la adaptación segura del editor de reprogramaciones están preparadas y probadas en el worktree temporal: deben aplicarse durante la integración autorizada, primero estabilización y después WhatsApp. La rama WhatsApp hereda aún el antiguo .env.docker de su base; la eliminación de estabilización debe conservarse al incorporar main. No se añadió ninguna credencial nueva.
+
+Revisión visual realizada en el navegador integrado: vista previa pública a 1280x900, 768x1024 y 390x844, sin desbordamiento horizontal y con los tres botones visibles. El control de copia mostró éxito y registró la acción, pero la API de portapapeles del navegador integrado devolvió vacío: copia/pegado en el navegador habitual pendiente. Las vistas autenticadas se verificaron por HTTP; su aceptación visual, WhatsApp Web y Android/iOS, el enlace generado por esta versión y el adjunto manual ficticio siguen pendientes. No se abrió una conversación externa ni se enviaron mensajes automáticamente.
+
+Para WA-15 existe una única reserva completada ficticia, identificada por DEMO-WA-LOCAL-SATISFACCION-20261202, además de los registros anteriores. Fue creada con servicios de dominio y reloj simulado exclusivo del proceso local, sin modificar fechas de registros previos. El PDF de aceptación es completamente ficticio y se entrega fuera del repositorio; no se desactiva la protección de documentos reales.
