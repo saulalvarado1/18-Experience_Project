@@ -1,0 +1,94 @@
+# Blueprint de despliegue para Render (Docker PHP 8.2/Apache + PostgreSQL)
+# Antes del primer arranque del servicio web, inicializar el esquema en la BD PostgreSQL
+# de Render (ver pasos con psql o pg_dump) para que app:database-check pase correctamente.
+
+databases:
+  - name: 18experience-db
+    databaseName: db_18_experience
+    user: exp18_user
+    plan: free
+    region: oregon
+
+services:
+  - type: web
+    name: 18experience-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: "18 Experience"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: APP_LOCALE
+        value: es
+      - key: APP_FALLBACK_LOCALE
+        value: es
+      - key: APP_TIMEZONE
+        value: America/Lima
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_TIMEZONE
+        value: America/Lima
+      - key: DB_SSLMODE
+        value: require
+      - key: DB_HOST
+        fromDatabase:
+          name: 18experience-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: 18experience-db
+          property: port
+      - key: DB_DATABASE
+        fromDatabase:
+          name: 18experience-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: 18experience-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: 18experience-db
+          property: password
+      - key: SESSION_DRIVER
+        value: file
+      - key: SESSION_LIFETIME
+        value: "120"
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: TRUSTED_PROXIES
+        value: "10.0.0.0/8,100.64.0.0/10,172.16.0.0/12"
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WHATSAPP_ENABLED
+        value: "false"
+      - key: WHATSAPP_PROVIDER
+        value: click_to_chat
+      - key: WHATSAPP_TEST_MODE
+        value: "false"
+      - key: WHATSAPP_COUNTRY_CODE
+        value: "51"
+      - key: WHATSAPP_TIMEZONE
+        value: America/Lima
+      - key: WHATSAPP_CLOUD_API_ENABLED
+        value: "false"
