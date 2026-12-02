@@ -15,6 +15,7 @@ use App\Modules\Ventas\Models\Cotizacion;
 use App\Modules\Ventas\Models\Reserva;
 use App\Modules\Ventas\Services\CotizacionService;
 use App\Modules\Ventas\Services\ReservaService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -63,13 +64,29 @@ class VentasAndPagosTest extends TestCase
         );
 
         $this->assertNotNull($cotizacion->id_cotizacion);
-        $this->assertStringStartsWith('COT-', $cotizacion->codigo);
+        $this->assertMatchesRegularExpression('/^COT-\d{8}-\d{6}-[0-9A-F]{4}$/', $cotizacion->codigo);
         $this->assertEquals('VIGENTE', $cotizacion->estado);
         $this->assertEquals(round($producto->precio_base * 2, 2), (float) $cotizacion->total);
 
-        // PDF Generation
-        $pdf = $cotizacionService->generarPdf($cotizacion->id_cotizacion);
-        $this->assertNotEmpty($pdf->output());
+        $this->view('cotizaciones.pdf', [
+            'cotizacion' => $cotizacionService->obtenerPorId($cotizacion->id_cotizacion),
+            'logoBase64' => '',
+        ])->assertSee('Estado: VIGENTE');
+
+        $respuesta = $this->actingAs($counter)->get(route('cotizaciones.pdf', $cotizacion));
+        $respuesta->assertOk()->assertDownload("Cotizacion_{$cotizacion->codigo}.pdf");
+        $this->assertStringStartsWith('%PDF', $respuesta->getContent());
+    }
+
+    public function test_error_al_generar_pdf_muestra_un_aviso_en_el_modulo()
+    {
+        $counter = $this->getUsuario('COUNTER');
+        $cotizacion = Cotizacion::firstOrFail();
+        Pdf::shouldReceive('loadView')->once()->andThrow(new \RuntimeException('Error de prueba de DomPDF'));
+
+        $this->actingAs($counter)->get(route('cotizaciones.pdf', $cotizacion))
+            ->assertRedirect(route('cotizaciones.index'))
+            ->assertSessionHas('error', 'No se pudo generar el PDF.');
     }
 
     public function test_cotizacion_state_transition_to_aceptada()
@@ -81,7 +98,7 @@ class VentasAndPagosTest extends TestCase
         $cotizacionService = app(CotizacionService::class);
         $cot = $cotizacionService->crear(
             ['id_cliente' => $cliente->id_cliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 1]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 1]],
             $counter->id_usuario
         );
 
@@ -99,7 +116,7 @@ class VentasAndPagosTest extends TestCase
         $cotService = app(CotizacionService::class);
         $cot = $cotService->crear(
             ['id_cliente' => $cliente->id_cliente],
-            [['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 2]],
+            [['id_producto' => $producto->id_producto, 'id_salida' => $this->salidaFutura($producto->id_producto)->id_salida, 'cantidad_pasajeros' => 2]],
             $counter->id_usuario
         );
         $cotService->cambiarEstado($cot->id_cotizacion, 'ACEPTADA', $counter->id_usuario);

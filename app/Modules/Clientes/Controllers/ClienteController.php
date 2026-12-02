@@ -43,7 +43,12 @@ class ClienteController extends Controller
 
             $tipoCliente = $request->input('tipo_cliente', 'DIRECTO');
 
-            $this->clienteService->registrar($datosPersona, $tipoCliente, Auth::id());
+            $cliente = $this->clienteService->registrar($datosPersona, $tipoCliente, Auth::id());
+
+            if ($request->input('origen') === 'cotizacion') {
+                return redirect()->route('cotizaciones.create', ['cliente_id' => $cliente->id_cliente])
+                    ->with('success', 'Cliente registrado correctamente.');
+            }
 
             return redirect()->route('clientes.index')->with('success', 'Cliente registrado correctamente.');
         } catch (\InvalidArgumentException $e) {

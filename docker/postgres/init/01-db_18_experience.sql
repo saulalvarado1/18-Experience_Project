@@ -1944,4 +1944,3 @@ ALTER TABLE ONLY public.usuario
 --
 
 \unrestrict SRRpIlNTWXP9sPvnmREzwsg0UByMUAjdnOFaSL5Df68AMYBVAOpUBdy99gD6jSV
-

@@ -92,6 +92,9 @@
                             </a>
                             @endif
                             @if($r->estado === 'CONFIRMADA')
+                            <a href="{{ route('pagos.index', ['registrar' => $r->id_cotizacion]) }}" class="btn btn-sm btn-outline-success" title="Registrar pago" aria-label="Registrar pago de {{ $r->codigo }}">
+                                <i class="bi bi-cash-stack"></i>
+                            </a>
                             <a href="{{ route('reservas.edit', $r->id_reserva) }}" class="btn btn-sm btn-outline-secondary" title="Modificar pasajeros y recojo">
                                 <i class="bi bi-pencil-square"></i>
                             </a>
@@ -217,8 +220,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const modalManifiesto = new bootstrap.Modal(document.getElementById('modalManifiesto'));
     const modalBody = document.getElementById('modalManifiestoBody');
+    const rutaAsistencia = @json(route('asistencia.show', ['salida' => 'ID_SALIDA']));
+    let consultaManifiesto = 0;
+
     document.querySelectorAll('.btn-ver-reserva').forEach(btn => {
         btn.addEventListener('click', function () {
+            const consulta = ++consultaManifiesto;
             const id = this.getAttribute('data-id');
             modalBody.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>';
             modalManifiesto.show();
@@ -226,6 +233,7 @@ document.addEventListener('DOMContentLoaded', function () {
             fetch(`/reservas/${id}`)
                 .then(res => res.json())
                 .then(r => {
+                    if (consulta !== consultaManifiesto) return;
                     let html = `<div class="mb-3"><strong>Reserva:</strong> <span class="badge bg-primary fs-6">${r.codigo}</span> | <strong>Estado:</strong> ${r.estado}</div>`;
                     html += '<table class="table table-sm table-bordered"><thead><tr class="table-light"><th>Tour</th><th>Salida</th><th>Pasajero</th><th>Doc</th><th>Restricciones</th></tr></thead><tbody>';
 
@@ -246,8 +254,27 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                     html += '</tbody></table>';
                     modalBody.innerHTML = html;
+
+                    const enlaces = document.createElement('div');
+                    enlaces.className = 'd-flex flex-wrap gap-2 mb-3';
+                    const salidas = new Set();
+                    for (const detalle of r.detalles ?? []) {
+                        const idSalida = Number(detalle.salida?.id_salida);
+                        if (!Number.isSafeInteger(idSalida) || idSalida < 1 || salidas.has(idSalida)) continue;
+                        salidas.add(idSalida);
+
+                        const enlace = document.createElement('a');
+                        const fecha = detalle.salida.fecha.slice(0, 10).split('-').reverse().join('/');
+                        const hora = detalle.salida.hora.slice(0, 5);
+                        enlace.className = 'btn btn-outline-primary btn-sm';
+                        enlace.href = rutaAsistencia.replace('ID_SALIDA', String(idSalida));
+                        enlace.textContent = 'Asistencia · ' + (detalle.producto?.nombre ?? 'Salida') + ' · ' + fecha + ' ' + hora;
+                        enlaces.append(enlace);
+                    }
+                    if (salidas.size) modalBody.prepend(enlaces);
                 })
-                .catch(err => {
+                .catch(() => {
+                    if (consulta !== consultaManifiesto) return;
                     modalBody.innerHTML = '<div class="alert alert-danger">Error al cargar datos de la reserva.</div>';
                 });
         });

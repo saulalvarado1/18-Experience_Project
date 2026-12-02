@@ -5,7 +5,10 @@ use App\Modules\Seguridad\Controllers\AuthController;
 use App\Modules\Seguridad\Controllers\DashboardController;
 use App\Modules\Seguridad\Controllers\UsuarioController;
 use App\Modules\Clientes\Controllers\ClienteController;
+use App\Modules\Catalogo\Controllers\AsistenciaController;
 use App\Modules\Catalogo\Controllers\DestinoController;
+use App\Modules\Catalogo\Controllers\ListaEsperaController;
+use App\Modules\Catalogo\Controllers\ReprogramacionController;
 use App\Modules\Catalogo\Controllers\ProductoController;
 use App\Modules\Catalogo\Controllers\SalidaController;
 use App\Modules\Ventas\Controllers\CotizacionController;
@@ -75,6 +78,22 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/salidas/{id}/capacidad', [SalidaController::class, 'cambiarCapacidad'])->name('salidas.capacidad');
         Route::post('/salidas/{id}/cancelar', [SalidaController::class, 'cancelar'])->name('salidas.cancelar');
 
+        Route::get('/salidas/lista-espera', [ListaEsperaController::class, 'index'])->name('lista-espera.index');
+        Route::get('/salidas/lista-espera/avisos', [ListaEsperaController::class, 'avisos'])->name('lista-espera.avisos');
+        Route::post('/salidas/{salida}/lista-espera', [ListaEsperaController::class, 'store'])->name('lista-espera.store');
+        Route::post('/salidas/lista-espera/{espera}/retirar', [ListaEsperaController::class, 'retirar'])->name('lista-espera.retirar');
+        Route::post('/salidas/lista-espera/{espera}/cotizar', [ListaEsperaController::class, 'cotizar'])->name('lista-espera.cotizar');
+
+        Route::get('/salidas/reprogramaciones', [ReprogramacionController::class, 'index'])->name('reprogramaciones.index');
+        Route::get('/salidas/reprogramaciones/avisos', [ReprogramacionController::class, 'avisos'])->name('reprogramaciones.avisos');
+        Route::get('/salidas/reprogramaciones/{reprogramacion}', [ReprogramacionController::class, 'show'])->name('reprogramaciones.show');
+        Route::post('/salidas/reprogramaciones/avisos/{aviso}/confirmacion', [ReprogramacionController::class, 'confirmar'])->name('reprogramaciones.confirmar');
+
+        Route::get('/salidas/{salida}/asistencia', [AsistenciaController::class, 'show'])->name('asistencia.show');
+        Route::post('/salidas/{salida}/asistencia/{detalle}/{persona}', [AsistenciaController::class, 'marcar'])
+            ->whereNumber(['detalle', 'persona'])->name('asistencia.marcar');
+        Route::post('/salidas/{salida}/asistencia/cerrar', [AsistenciaController::class, 'cerrar'])->name('asistencia.cerrar');
+
         // Cotizaciones (CU15, CU16, CU17)
         Route::get('/cotizaciones', [CotizacionController::class, 'index'])->name('cotizaciones.index');
         Route::get('/cotizaciones/crear', [CotizacionController::class, 'create'])->name('cotizaciones.create');
@@ -105,7 +124,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['rol:GERENTE,COUNTER,CONTABILIDAD'])->group(function () {
         // Pagos - Listado, Registro y Visualización de comprobante (CU18)
         Route::get('/pagos', [PagoController::class, 'index'])->name('pagos.index');
-        Route::post('/pagos', [PagoController::class, 'store'])->name('pagos.store');
+        Route::post('/pagos', [PagoController::class, 'store'])->middleware('rol:GERENTE,COUNTER')->name('pagos.store');
         Route::get('/pagos/{id}/comprobante', [PagoController::class, 'comprobante'])->name('pagos.comprobante');
     });
 

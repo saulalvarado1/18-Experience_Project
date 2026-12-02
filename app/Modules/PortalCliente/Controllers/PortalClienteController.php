@@ -304,7 +304,7 @@ class PortalClienteController extends Controller
     public function tours()
     {
         $productos = ProductoTuristico::where('activo', 1)
-            ->with(['destinos', 'salidas' => fn($q) => $q->where('estado', 'PROGRAMADA')->where('fecha', '>=', now()->toDateString())->orderBy('fecha')])
+            ->with(['destinos', 'salidas' => fn ($q) => $q->paraCotizar()])
             ->get();
 
         return view('portal.tours', compact('productos'));
@@ -344,7 +344,7 @@ class PortalClienteController extends Controller
             return redirect()->route('portal.cotizaciones')
                 ->with('success', "¡Cotización {$cotizacion->codigo} generada exitosamente! Puedes revisarla y descargar tu presupuesto en PDF.");
         } catch (Exception $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->withInput()->with('error', $e->getMessage());
         }
     }
 }

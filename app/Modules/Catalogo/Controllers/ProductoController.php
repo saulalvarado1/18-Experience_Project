@@ -141,11 +141,13 @@ class ProductoController extends Controller
             return back()->with('error', 'Solo el GERENTE tiene autorización para modificar precios base.');
         }
 
-        try {
-            $nuevoPrecio = (float) $request->input('nuevo_precio');
-            $motivo = $request->input('motivo');
+        $datos = $request->validate([
+            'nuevo_precio' => 'required|numeric|between:0,99999999.99',
+            'motivo' => 'required|string|max:500',
+        ]);
 
-            $this->catalogoService->cambiarPrecio($id, $nuevoPrecio, $motivo, Auth::id());
+        try {
+            $this->catalogoService->cambiarPrecio($id, (float) $datos['nuevo_precio'], $datos['motivo'], Auth::id());
 
             return redirect()->route('tours.index')->with('success', 'Precio actualizado y registrado en auditoría.');
         } catch (\InvalidArgumentException $e) {
