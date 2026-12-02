@@ -1,6 +1,6 @@
 # Integración WhatsApp V1 — 18 Experience
 
-Verificación: 30/11/2026, America/Lima. Rama: `feature/whatsapp-integration`. Implementación local, sin push ni fusión con main.
+Actualización: 02/12/2026, America/Lima. Rama: `feature/whatsapp-integration`. Los resultados iniciales se conservan como historial; el cierre actualizado figura al final. No se publica ni fusiona sin autorización.
 
 ## Diagnóstico y alcance verificado
 
@@ -16,9 +16,9 @@ Las pruebas usan `db_18exp_whatsapp_verificacion`, una base separada de desarrol
 
 Los enlaces anteriores estaban en las vistas de cotizaciones y reservas: usaban `urlencode`, limpiaban el teléfono sin validarlo y anteponían `51` siempre. No había normalización central, protección del destinatario ni pruebas de roundtrip. La reserva podía anunciarse como confirmada sin revisar su estado al generar ese enlace.
 
-Los archivos inspeccionados, los layouts con `meta charset`, PostgreSQL y su conexión usan UTF-8. No se reprodujo la corrupción histórica de emojis ni se obtuvo evidencia del WhatsApp donde se había observado. **No se atribuye falsamente el fallo a `urlencode`: esa función también puede transportar UTF-8 correctamente.** La causa del síntoma externo queda pendiente de confirmar con el procedimiento manual; las debilidades comprobadas de construcción y normalización fueron corregidas.
+Los archivos inspeccionados, los layouts con `meta charset`, PostgreSQL y su conexión usan UTF-8. La propietaria aportó una prueba humana independiente: `wa.me` mostró U+FFFD para emojis, mientras `api.whatsapp.com/send` conservó «Hola 👋 🌎 ✅ ñ». Esa evidencia respalda cambiar el enlace de apertura en el entorno probado; no identifica la causa interna exacta del comportamiento de WhatsApp. La aceptación humana del enlace generado por esta versión sigue siendo necesaria.
 
-Ahora un único proveedor genera `https://wa.me/{telefono}?text={rawurlencode(mensaje)}` desde el texto original, una sola vez. Se conservan saltos, tildes, caracteres de cuatro bytes, selectores de variación y secuencias ZWJ. Se rechazan UTF-8 inválido, U+FFFD, patrones de mojibake, entidades HTML, Unicode escapado literal y secuencias ya codificadas como `%20`. No se ejecutan plantillas como PHP ni Blade. Las variables opcionales ausentes eliminan su línea completa; se rechazan variables desconocidas o sin resolver. El límite final es 4000 caracteres. No se reparan textos corruptos mediante conversiones ambiguas ni `utf8_encode`.
+Ahora un único proveedor genera `https://api.whatsapp.com/send?phone={rawurlencode(telefono)}&text={rawurlencode(mensaje)}` desde el texto original, una sola vez. Se conservan saltos, tildes, caracteres de cuatro bytes, selectores de variación y secuencias ZWJ. Se rechazan UTF-8 inválido, U+FFFD, patrones de mojibake, entidades HTML, Unicode escapado literal y secuencias ya codificadas como `%20`. No se ejecutan plantillas como PHP ni Blade. Las variables opcionales ausentes eliminan su línea completa; se rechazan variables desconocidas o sin resolver. El límite final es 4000 caracteres. No se reparan textos corruptos mediante conversiones ambiguas ni `utf8_encode`.
 
 El roundtrip exacto y la persistencia PostgreSQL están automatizados. Se inspeccionó la vista pública en navegador local y se comprobó la copia con registro de auditoría. Se verificó ancho de escritorio de 1280 px y móvil de 390 px sin desbordamiento horizontal. La atención pública quedó debajo del formulario de acceso, con 16 px de separación; dentro del portal es flotante, con espacio inferior reservado. No se abrió WhatsApp ni se envió ningún mensaje.
 
@@ -111,7 +111,7 @@ Los PDF se descargan mediante rutas autenticadas existentes o la nueva descarga 
 
 El historial guarda responsable/rol, entidad/ID, tipo/plantilla, proveedor, modo, teléfono enmascarado, acción, resultado y fecha Perú. No guarda texto completo, URL completa, documentos ni secretos. Acciones: `GENERADO`, `COPIADO`, `REDIRECCION_SOLICITADA`, `FALLO_GENERACION` y cambios administrativos. Ninguna equivale a enviado/entregado/leído. El gerente ve la actividad global; el personal ve la propia, con filtros por fechas, tipo y responsable.
 
-Las acciones POST mantienen CSRF. Las plantillas rechazan código, HTML, variables no autorizadas y URLs libres; Blade escapa el contexto. El destino externo se construye exclusivamente en el proveedor `wa.me`, sin aceptar URLs aportadas por el navegador. Las acciones autenticadas están limitadas y los mensajes/preview usan `private, no-store` y `no-referrer`. No hay scraping, sesiones QR, envíos automáticos ni nuevas dependencias externas.
+Las acciones POST mantienen CSRF. Las plantillas rechazan código, HTML, variables no autorizadas y URLs libres; Blade escapa el contexto. El destino externo se construye exclusivamente en `ClickToChatProvider` y se verifica con `WhatsAppLink`: HTTPS, host exacto `api.whatsapp.com`, ruta `/send`, teléfono autorizado y parámetros conocidos, sin credenciales, puerto, fragmentos ni parámetros duplicados. No se aceptan URLs aportadas por el navegador. Las acciones autenticadas están limitadas y los mensajes/preview usan `private, no-store` y `no-referrer`. No hay scraping, sesiones QR, envíos automáticos ni nuevas dependencias externas.
 
 ## Rutas agregadas
 
@@ -195,3 +195,20 @@ Para una etapa posterior autorizada: implementar transporte oficial, almacenamie
 Referencias primarias: [Click to Chat de WhatsApp](https://faq.whatsapp.com/5913398998672934/), [webhooks de Meta](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/), [verificación de webhooks del SDK oficial alojado por Meta](https://whatsapp.github.io/WhatsApp-Nodejs-SDK/api-reference/webhooks/start/). La normalización sigue la estructura [E.164 de ITU](https://www.itu.int/rec/T-REC-E.164/en), sin sustituir la validación de cuenta activa.
 
 Estado: **PREPARADO PARA INTEGRACIÓN FUTURA**. Recordatorios, seguimiento y satisfacción son acciones asistidas del personal en V1; no se programaron envíos automáticos.
+
+
+## Cierre Unicode e integración revisada — 02/12/2026
+
+El enlace alternativo sigue siendo Click to Chat. No activa Cloud API ni requiere credenciales de Meta. `WhatsAppLink::parameters` analiza la consulta con `parse_str`; sus valores ya están decodificados y no se aplica `rawurldecode` nuevamente. El diagnóstico del gerente muestra el texto ficticio recuperado, coincidencia exacta, UTF-8, ausencia de U+FFFD, saltos, host y ruta, conservando el teléfono enmascarado.
+
+La vista previa conserva **Abrir WhatsApp** y **Copiar mensaje**, e incorpora **Abrir conversación sin mensaje**. La tercera acción utiliza el mismo teléfono autorizado, sin parámetro `text`, y permite pegar manualmente el contenido. Las tres acciones revalidan configuración, permisos, estado y fingerprint; las acciones POST conservan CSRF. Las aperturas se registran como `REDIRECCION_SOLICITADA`, que no acredita apertura efectiva, envío, entrega ni lectura.
+
+Regresión ejecutada: rama WhatsApp 228 pruebas/925 aserciones; estabilización 134/555; árbol temporal con origin/main `8a512db` y resolución de compatibilidad 259/1210; instalación Docker aislada 259/1210. Sin fallos ni omisiones. Los resultados de 192/798 y 200/829 son históricos. Los avisos simulados de Culqi y DomPDF pertenecen a pruebas de fallo controlado; no representan operaciones reales.
+
+La rama principal remota incorpora ahora los PR aprobados de lista de espera, reprogramaciones, asistencia y RF06–RF10. La corrección de RF08/CU15 de `main` exige salida para TOUR_LOCAL y utiliza `COT-AAAAMMDD-HHMMSS-XXXX`; sus pruebas pasaron en la combinación. Los fixtures WhatsApp aportan una salida futura y no relajan estas reglas. El mapa turístico, Inti y los flujos originales se mantienen.
+
+La adaptación de los avisos editables de reprogramación se conserva en el árbol temporal de integración y su parche revisable. Usa `prepareOperational` para aplicar permisos, reserva confirmada, proveedor central y destinatario ficticio en prueba; mantiene la edición autorizada y las confirmaciones existentes. Debe aplicarse al sincronizar la rama WhatsApp después de aprobar e integrar estabilización. No se ha fusionado `main` ni publicado este árbol temporal.
+
+Aceptación manual: actualizar el navegador, abrir el diagnóstico y comprobar el enlace generado dentro de WhatsApp Web y móvil sin enviar mensajes. Verificar copia/pegado, la alternativa sin mensaje, historial/filtros, roles, plantillas/horarios, datos ficticios y adjunto exclusivamente ficticio. No desactivar modo de pruebas para descargar documentos reales. La prueba humana anterior del enlace alternativo no sustituye esta aceptación.
+
+La última actualización remota `f39fae6` incorpora los cuatro informes FD01–FD04 aprobados en el PR #5. Se conservaron sin alteraciones en el árbol de revisión; no cambia el código ejecutable validado con los PR #1–#4.

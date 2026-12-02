@@ -19,7 +19,7 @@ Sistema integral de gestión para la agencia de viajes y operador turístico **1
 - **Frontend:** Bootstrap 5, Blade, Bootstrap Icons
 - **Documentos:** DomPDF
 - **Contenedores:** Docker & Docker Compose
-- **Testing:** PHPUnit (191 pruebas verificadas al integrar WhatsApp; 120 correspondían a la línea base)
+- **Testing:** PHPUnit; resultados y límites de aceptación en la documentación de validación de cada módulo.
 
 ## 🐳 Ejecución con Docker
 
@@ -38,3 +38,5 @@ php artisan whatsapp:install
 ```
 
 El módulo está desactivado por defecto. Configure las variables `WHATSAPP_*` exclusivamente en el entorno local y active la atención desde **Configuración de WhatsApp**, con un usuario Gerente. El número técnico de pruebas y las credenciales nunca se versionan. No se necesita Meta para Click to Chat.
+
+El proveedor Click to Chat utiliza el destino oficial `https://api.whatsapp.com/send`, con validación del enlace, diagnóstico Unicode y alternativa de conversación sin mensaje. Consulta [la validación y aceptación de WhatsApp](Documentacion/WHATSAPP.md); Cloud API permanece deshabilitada.
