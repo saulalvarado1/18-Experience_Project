@@ -123,3 +123,10 @@ Estas pruebas de WhatsApp y dispositivos físicos no se declaran realizadas por 
 - [Docker: interpolación y precedencia](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
 - [Docker: variables del contenedor](https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/).
 - [PostgreSQL 17: transaction_timeout](https://www.postgresql.org/docs/17/release-17.html).
+
+
+### Compatibilidad con el main aprobado y conservación de coordenadas
+
+`app:database-upgrade --yes` aplica también los incrementos operativos disponibles y verifica sus tablas. En bases existentes utiliza el incremento de estructura de geolocalización del 02/12, que conserva incluso coordenadas vacías; el script original de coordenadas de referencia se conserva para la instalación nueva. Respaldar y revisar siempre el destino antes de actualizar. No reimportar el esquema completo sobre un volumen existente.
+
+Los conflictos del entrypoint con main se resuelven conservando credenciales de ejecución, permisos acotados, verificación de esquema y actualizaciones incrementales explícitas. La función de los incrementos nuevos se mantiene en el instalador; no se recupera la copia insegura de .env ni la generación de APP_KEY sobre configuraciones existentes.

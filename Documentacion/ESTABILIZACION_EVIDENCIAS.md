@@ -51,3 +51,18 @@ Consultar los hashes definitivos con `git log --oneline origin/main..fix/docker-
 La documentación se reorganizó para conservar las instrucciones de ambos PR sin conflicto en README. Publicar y revisar primero estabilización; después WhatsApp sobre la base actualizada. La combinación temporal no sustituye la aprobación de merge. Cualquier cambio posterior de main requiere repetir comparación y comprobaciones afectadas.
 
 Las evidencias completas y respaldos privados de esta sesión se guardan fuera del contenido versionado. No se incluyen números técnicos personales, tokens, contraseñas, logs sensibles, `.agents/` ni instrucciones originales del encargo en estos commits.
+
+
+## Actualización del cierre — 02/12/2026
+
+Resultados nuevos: estabilización 135 pruebas/557 aserciones; WhatsApp 228/925; combinación con origin/main f39fae6 e instalación Docker aislada 260/1212 en ambos casos, sin errores, fallos ni omisiones. Las cifras anteriores son históricas. Los cinco PR ya aprobados en main y sus cuatro informes FD01–FD04 se preservan.
+
+Se amplió la lista explícita de incrementos opcionales y sus comprobaciones para comprobantes, lista de espera, reprogramaciones y asistencia, conservando los scripts de sus autores. Los scripts SQL se ejecutan en una transacción Laravel sin permitir que sus delimitadores externos confirmen prematuramente cambios. Una prueba verifica la reversión completa ante un incremento posterior inválido.
+
+La actualización de bases existentes añade únicamente la estructura de geolocalización mediante 2026_12_02_destinos_geolocalizacion_estructura.sql: no vuelve a rellenar coordenadas vacías ni sobrescribe valores personalizados. La instalación nueva conserva el incremento original de coordenadas aprobado en main. Se añadió una regresión con latitud vacía, longitud personalizada y radio personalizado, repetida dos veces. En el entorno local se restituyeron desde el respaldo tres filas cuyo llenado se detectó durante la verificación; todas las filas anteriores se conservaron.
+
+La instalación aislada completa tiene 30 tablas, dos vistas, cuatro usuarios ficticios y 19 plantillas. El reinicio mantuvo todos los hashes de registros. Una copia aislada del respaldo operativo pasó dos actualizaciones sin cambiar columnas ni registros previos. PostgreSQL local conserva 5548 y su volumen/contenedor originales; no se cambian credenciales ni se borran registros.
+
+El árbol temporal resuelve los conflictos de README, entrypoint y fixture. No se ha fusionado main ni publicado ramas. PR01 debe integrarse primero con Create a merge commit; después se incorporará ese main en WhatsApp, se aplicará la compatibilidad del editor de reprogramaciones ya probada y se repetirán las comprobaciones. No usar squash, force push ni reconstrucción de la base.
+
+La propietaria confirmó en esta conversación que las claves históricas solo se usaron en desarrollo local. Esa declaración no equivale a una auditoría de producción ni a confirmación independiente de terceros; si otro responsable informa de uso externo, corresponde una rotación coordinada antes del despliegue. Los valores retirados siguen en el historial y no deben reutilizarse.
