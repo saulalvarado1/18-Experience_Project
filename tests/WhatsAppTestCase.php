@@ -40,8 +40,9 @@ abstract class WhatsAppTestCase extends TestCase
         $client = $user ? $user->cliente : Cliente::firstOrFail();
         $client->persona->update(['nombres' => 'NOMBRE_PRIVADO', 'telefono' => '977777777']);
         $product = ProductoTuristico::where('activo', true)->where('precio_base', '>', 0)->firstOrFail();
+        $exit = $this->salidaFutura($product->id_producto);
 
-        return app(CotizacionService::class)->crear(['id_cliente' => $client->id_cliente], [['id_producto' => $product->id_producto, 'cantidad_pasajeros' => 3]], $this->userFor('COUNTER')->id_usuario);
+        return app(CotizacionService::class)->crear(['id_cliente' => $client->id_cliente], [['id_producto' => $product->id_producto, 'id_salida' => $exit->id_salida, 'cantidad_pasajeros' => 3]], $this->userFor('COUNTER')->id_usuario);
     }
 
     protected function reservationFor(?Usuario $user = null): Reserva
