@@ -105,6 +105,9 @@
                                 <td class="pe-4 text-end">
                                     <div class="btn-group btn-group-sm">
                                         @if (!in_array($s->estado, ['CANCELADA', 'FINALIZADA']))
+                                            <a href="{{ route('lista-espera.index', ['salida' => $s->id_salida]) }}" class="btn btn-outline-primary">
+                                                Lista de espera
+                                            </a>
                                             <button type="button" class="btn btn-outline-primary" title="Editar fecha, hora u observación" onclick='abrirModalEditar(@json($s))'>
                                                 <i class="bi bi-pencil-square"></i>
                                             </button>

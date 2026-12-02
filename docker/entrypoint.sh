@@ -34,11 +34,12 @@ if grep -q "APP_KEY=$" /var/www/html/.env || ! grep -q "APP_KEY=" /var/www/html/
     fi
 fi
 
-# Instalar el almacenamiento de comprobantes también en volúmenes existentes.
+# Aplicar las actualizaciones del esquema también en volúmenes existentes.
 php -r '
     $dsn = sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST"), getenv("DB_PORT"), getenv("DB_DATABASE"));
     $pdo = new PDO($dsn, getenv("DB_USERNAME"), getenv("DB_PASSWORD"));
     $pdo->exec(file_get_contents("database/sql/2026_11_30_comprobantes_pago.sql"));
+    $pdo->exec(file_get_contents("database/sql/2026_11_30_lista_espera_salida.sql"));
 '
 
 # Enlace simbolico para storage

@@ -288,8 +288,13 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {{ request()->is('salidas*') ? 'active' : '' }}" href="{{ url('/salidas') }}">
+                            <a class="nav-link {{ request()->routeIs('salidas.*') ? 'active' : '' }}" href="{{ url('/salidas') }}">
                                 <i class="bi bi-calendar-event"></i> Salidas
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('lista-espera.*') ? 'active' : '' }}" href="{{ route('lista-espera.index') }}">
+                                <i class="bi bi-list-ul"></i> Lista de espera
                             </a>
                         </li>
                         <li class="sidebar-section">Ventas</li>
@@ -404,6 +409,10 @@
                 </div>
             @endif
         </div>
+
+        @if(auth()->user()?->tieneRol('GERENTE', 'COUNTER'))
+            @include('salidas.aviso-lista-espera')
+        @endif
 
         @yield('content')
     </main>
