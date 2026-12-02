@@ -232,6 +232,10 @@
 
         <div class="card-footer bg-white border-0 pb-3 pt-0">
             <div class="cot-acciones d-flex flex-wrap gap-2 justify-content-end">
+                @if(in_array($c->estado, ['VIGENTE', 'ACEPTADA'], true))
+                    @include('whatsapp.actions', ['waType' => 'consulta_cotizacion', 'waEntity' => 'cotizacion', 'waId' => $c->id_cotizacion, 'waLabel' => 'Consultar cotización'])
+                    @include('whatsapp.actions', ['waType' => 'consulta_pago', 'waEntity' => 'cotizacion', 'waId' => $c->id_cotizacion, 'waLabel' => 'Consultar pago'])
+                @endif
                 <a href="{{ route('cotizaciones.pdf', $c->id_cotizacion) }}" class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-file-earmark-pdf"></i> Descargar PDF
                 </a>

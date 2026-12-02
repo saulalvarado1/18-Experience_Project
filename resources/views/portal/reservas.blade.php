@@ -84,6 +84,11 @@
                         Reservado el {{ $r->fecha_reserva ? $r->fecha_reserva->format('d/m/Y') : '-' }} · {{ $pasajeros }} {{ $pasajeros == 1 ? 'pasajero' : 'pasajeros' }}
                     </small>
                     @if($r->estado !== 'CANCELADA')
+                        @include('whatsapp.actions', ['waType' => 'consulta_reserva', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Consultar reserva'])
+                        @include('whatsapp.actions', ['waType' => 'voucher_cliente', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Consultar boleto'])
+                        @include('whatsapp.actions', ['waType' => 'itinerario_cliente', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Consultar itinerario'])
+                    @endif
+                    @if($r->estado !== 'CANCELADA')
                         <a href="{{ route('portal.voucher', $r->id_reserva) }}" class="btn btn-sm btn-gold">
                             <i class="bi bi-ticket-perforated me-1"></i> Descargar boleto PDF
                         </a>

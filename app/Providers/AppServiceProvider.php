@@ -39,5 +39,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+        \Illuminate\Support\Facades\Gate::define('whatsapp-admin', [\App\Modules\WhatsApp\Policies\WhatsAppPolicy::class, 'administer']);
+        \Illuminate\Support\Facades\Gate::define('whatsapp-communicate', [\App\Modules\WhatsApp\Policies\WhatsAppPolicy::class, 'communicate']);
+        \Illuminate\Support\Facades\Gate::define('whatsapp-history', [\App\Modules\WhatsApp\Policies\WhatsAppPolicy::class, 'history']);
+        $this->app->bind(\App\Modules\WhatsApp\Contracts\WhatsAppProviderInterface::class, \App\Modules\WhatsApp\Providers\ClickToChatProvider::class);
     }
 }

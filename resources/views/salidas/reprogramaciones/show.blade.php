@@ -57,17 +57,21 @@
                                         <summary class="btn btn-sm btn-outline-primary">Preparar mensaje</summary>
                                         <div class="border rounded p-3 mt-2">
                                             <label class="form-label" for="mensajeReprogramacion{{ $aviso->id_aviso }}">Mensaje para {{ $aviso->reserva->codigo }}</label>
-                                            <textarea class="form-control mb-2" rows="7" id="mensajeReprogramacion{{ $aviso->id_aviso }}">{{ $mensaje['texto'] }}</textarea>
+                                            <form method="POST" action="{{ route('reprogramaciones.whatsapp', $aviso) }}" target="_blank" rel="noopener noreferrer" data-whatsapp-form>
+                                            @csrf
+                                            <input type="hidden" name="fingerprint" value="{{ $mensaje['fingerprint'] ?? '' }}">
+                                            <textarea name="mensaje" class="form-control mb-2" rows="7" maxlength="4000" @readonly(config('whatsapp.test_mode')) id="mensajeReprogramacion{{ $aviso->id_aviso }}">{{ $mensaje['texto'] }}</textarea>
                                             <div class="d-flex flex-wrap gap-2 align-items-center">
                                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-copiar-mensaje>Copiar mensaje</button>
-                                                @if($mensaje['telefono'])
-                                                    <a class="btn btn-sm btn-success" target="_blank" rel="noopener noreferrer"
-                                                        data-whatsapp="https://wa.me/{{ $mensaje['telefono'] }}"
-                                                        href="https://wa.me/{{ $mensaje['telefono'] }}?text={{ rawurlencode($mensaje['texto']) }}">Abrir WhatsApp</a>
+                                                @if($mensaje['whatsapp'])
+                                                    <button class="btn btn-sm btn-success" name="accion" value="abrir">Abrir WhatsApp</button>
+                                                    <button class="btn btn-sm btn-outline-success" name="accion" value="conversacion">Abrir conversación sin mensaje</button>
+                                                    <small>Destinatario: {{ $mensaje['whatsapp']['masked'] }}</small>
                                                 @else
-                                                    <small class="text-muted">El cliente no tiene un número de WhatsApp válido. Puedes copiar el mensaje.</small>
+                                                    <small class="text-muted">El cliente no tiene un número de WhatsApp válido o la integración está desactivada. Puedes copiar el mensaje.</small>
                                                 @endif
                                             </div>
+                                            </form>
                                             <small class="d-block text-muted mt-2" role="status" data-copia-estado></small>
                                         </div>
                                     </details>
@@ -98,18 +102,21 @@
 <script>
 document.querySelectorAll('[data-mensaje-reprogramacion]').forEach(editor => {
     const mensaje = editor.querySelector('textarea');
-    const enlace = editor.querySelector('[data-whatsapp]');
+    const form = editor.querySelector('[data-whatsapp-form]');
     const estado = editor.querySelector('[data-copia-estado]');
 
     mensaje.addEventListener('input', () => {
-        if (enlace) enlace.href = enlace.dataset.whatsapp + '?text=' + encodeURIComponent(mensaje.value);
         estado.textContent = '';
     });
 
     editor.querySelector('[data-copiar-mensaje]').addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(mensaje.value);
-            estado.textContent = 'Mensaje copiado.';
+            if (form.elements.fingerprint.value) {
+                const data = new FormData(form); data.set('accion', 'copiar');
+                const response = await fetch(form.action, {method: 'POST', body: data, headers: {'Accept': 'application/json'}});
+                estado.textContent = response.ok ? 'Mensaje copiado; acción registrada.' : 'Mensaje copiado; regenera la vista para registrar la acción.';
+            } else { estado.textContent = 'Mensaje copiado.'; }
         } catch {
             mensaje.focus();
             mensaje.select();

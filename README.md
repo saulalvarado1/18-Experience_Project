@@ -9,6 +9,7 @@ Sistema integral de gestión para la agencia de viajes y operador turístico **1
 - **Ventas & Reservas:** Emisión de cotizaciones con código único, cálculo de anticipos mínimos del 50%, generación de PDF corporativos y registro de reservas con detalle de pasajeros.
 - **Finanzas:** Registro de pagos en efectivo, transferencias, Yape/Plin, pasarela online y validación contable segregada.
 - **Portal del Cliente:** Autoregistro B2C, consulta de cotizaciones, carga de vouchers y pagos en línea.
+- **WhatsApp:** Atención, consultas del portal, cotizaciones, reservas y comunicaciones contables mediante Click to Chat, con plantillas administrables, vista previa y auditoría. [Configuración y uso](Documentacion/WHATSAPP.md) · [Evidencias y commits](Documentacion/WHATSAPP_EVIDENCIAS.md).
 - **Contenedores Docker:** Entorno listo para producción y desarrollo local con PHP 8.2, Apache y PostgreSQL 16.
 
 ## 🛠️ Tecnologías
@@ -50,3 +51,13 @@ Al editar la fecha u hora de una salida, abre **Reprogramaciones** para ver las 
 ## Asistencia y cierre del abordaje
 
 En **Reservas → Manifiesto**, abre **Asistencia** para la salida correspondiente. Marca a cada pasajero como presente o ausente. Cuando todos estén marcados, usa **Cerrar abordaje** para guardar el total de presentes y ausentes y la lista de quienes faltaron. El resumen conserva los datos del momento del cierre.
+
+La instalación incremental del módulo WhatsApp se ejecuta sobre una base ya inicializada:
+
+```bash
+php artisan whatsapp:install
+```
+
+El módulo está desactivado por defecto. Configure las variables `WHATSAPP_*` exclusivamente en el entorno local y active la atención desde **Configuración de WhatsApp**, con un usuario Gerente. El número técnico de pruebas y las credenciales nunca se versionan. No se necesita Meta para Click to Chat.
+
+El proveedor Click to Chat utiliza el destino oficial `https://api.whatsapp.com/send`, con validación del enlace, diagnóstico Unicode y alternativa de conversación sin mensaje. Consulta [la validación y aceptación de WhatsApp](Documentacion/WHATSAPP.md); Cloud API permanece deshabilitada.

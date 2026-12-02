@@ -74,7 +74,7 @@
     </style>
     @yield('styles')
 </head>
-<body>
+<body class="wa-guest">
     @yield('content')
 
     <script>
@@ -90,5 +90,6 @@
         });
     </script>
     @yield('scripts')
+@include('whatsapp.floating')
 </body>
 </html>

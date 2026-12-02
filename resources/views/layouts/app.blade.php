@@ -225,6 +225,14 @@
 
         <ul class="sidebar-nav">
             @auth
+                @if(auth()->user()->tieneRol('GERENTE'))
+                    <li><a class="nav-link {{ request()->is('whatsapp/configuracion*') ? 'active' : '' }}" href="{{ route('whatsapp.settings') }}"><i class="bi bi-whatsapp"></i> Configuración de WhatsApp</a></li>
+                @endif
+                @if(auth()->user()->tieneRol('GERENTE', 'COUNTER', 'CONTABILIDAD'))
+                    <li><a class="nav-link" href="{{ route('whatsapp.history') }}"><i class="bi bi-clock-history"></i> Actividad de WhatsApp</a></li>
+                @endif
+            @endauth
+            @auth
                 <!-- Menú Exclusivo para Clientes / Turistas -->
                 @if (auth()->user()->tieneRol('CLIENTE'))
                     <li class="sidebar-section">Mi cuenta</li>
@@ -381,6 +389,9 @@
 
     <!-- Contenido Dinámico de la Página -->
     <main class="p-4 flex-grow-1">
+        @if(config('whatsapp.enabled') && config('whatsapp.test_mode') && auth()->check() && auth()->user()->tieneRol('GERENTE', 'COUNTER', 'CONTABILIDAD'))
+            <div class="alert alert-warning py-2 small" role="status">WhatsApp en modo de pruebas: mensajes ficticios y destinatario técnico. Sin envíos automáticos.</div>
+        @endif
         <div class="flash-stack">
             @foreach ([
                 'success' => ['alert-success', 'bi-check-circle-fill'],
@@ -545,5 +556,6 @@
 })();
 </script>
 @yield('scripts')
+@include('whatsapp.floating')
 </body>
 </html>

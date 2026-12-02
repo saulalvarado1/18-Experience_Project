@@ -12,19 +12,27 @@ use App\Modules\Seguridad\Models\Usuario;
 use App\Modules\Ventas\Models\Reserva;
 use App\Modules\Ventas\Services\CotizacionService;
 use App\Modules\Ventas\Services\ReservaService;
+use App\Modules\WhatsApp\Models\WhatsAppSetting;
+use Database\Seeders\WhatsAppSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ReprogramacionSalidaTest extends TestCase
 {
     private Usuario $counter;
+
     private Salida $salida;
+
     private Cliente $cliente;
 
     protected function setUp(): void
     {
         parent::setUp();
         DB::beginTransaction();
+        config(['whatsapp.enabled' => true, 'whatsapp.test_mode' => false, 'whatsapp.test_number' => '51999999999', 'whatsapp.provider' => 'click_to_chat', 'whatsapp.cloud.enabled' => false]);
+        (new WhatsAppSeeder)->run();
+        WhatsAppSetting::findOrFail(1)->update(['activo' => true, 'numero_comercial' => '51988888888']);
 
         $this->counter = $this->usuario('COUNTER');
         $this->cliente = Cliente::where('activo', true)->orderBy('id_cliente')->firstOrFail();
@@ -69,8 +77,8 @@ class ReprogramacionSalidaTest extends TestCase
         $diaAnterior = $this->salida->fecha->format('d/m/Y');
         $nuevoDia = now()->addDays(35);
         $cambio = $this->reprogramar($nuevoDia->toDateString(), '10:45');
-        $this->assertSame($diaAnterior . ' 08:00', $cambio->horario_anterior->format('d/m/Y H:i'));
-        $this->assertSame($nuevoDia->format('d/m/Y') . ' 10:45', $cambio->horario_nuevo->format('d/m/Y H:i'));
+        $this->assertSame($diaAnterior.' 08:00', $cambio->horario_anterior->format('d/m/Y H:i'));
+        $this->assertSame($nuevoDia->format('d/m/Y').' 10:45', $cambio->horario_nuevo->format('d/m/Y H:i'));
         $this->assertEqualsCanonicalizing([$reserva->id_reserva, $sinTelefono->id_reserva], $cambio->avisos()->pluck('id_reserva')->all());
 
         $this->getJson(route('reprogramaciones.avisos'))->assertOk()->assertExactJson(['pendientes' => 2]);
@@ -82,8 +90,9 @@ class ReprogramacionSalidaTest extends TestCase
             ->assertSee($sinTelefono->codigo)
             ->assertDontSee($cancelada->codigo)
             ->assertDontSee($noAfectada->codigo)
-            ->assertSee('https://wa.me/51987654321?text=', false)
-            ->assertSee('El nuevo horario es el ' . $nuevoDia->format('d/m/Y') . ' a las 10:45')
+            ->assertSee('Abrir WhatsApp')->assertDontSee('https://wa.me/')
+            ->assertSee(route('reprogramaciones.whatsapp', $cambio->avisos()->where('id_reserva', $reserva->id_reserva)->firstOrFail()))
+            ->assertSee('El nuevo horario es el '.$nuevoDia->format('d/m/Y').' a las 10:45')
             ->assertSee('El cliente no tiene un número de WhatsApp válido');
 
         $aviso = $cambio->avisos()->where('id_reserva', $reserva->id_reserva)->firstOrFail();
@@ -149,6 +158,60 @@ class ReprogramacionSalidaTest extends TestCase
             ->assertSessionHas('success');
 
         return ReprogramacionSalida::where('id_salida', $this->salida->id_salida)->latest('id_reprogramacion')->firstOrFail();
+    }
+
+    public function test_edicion_operativa_usa_proveedor_central_y_auditoria_sin_confirmar_envio(): void
+    {
+        Http::preventStrayRequests();
+        $this->cliente->persona->update(['telefono' => '+51 987 654 321']);
+        $this->reservar($this->salida, $this->cliente);
+        $this->actingAs($this->counter);
+        $cambio = $this->reprogramar($this->salida->fecha->toDateString(), '09:15');
+        $aviso = $cambio->avisos()->firstOrFail();
+        $message = $this->get(route('reprogramaciones.show', $cambio))->assertOk()->viewData('mensajes')->get($aviso->id_aviso);
+        $url = route('reprogramaciones.whatsapp', $aviso);
+        $edited = "Horario editado 👩🏽‍💻\n¿Confirmas? ✅ ñ";
+        $data = ['accion' => 'abrir', 'fingerprint' => $message['fingerprint'], 'mensaje' => $edited, 'url' => 'https://evil.example'];
+        $response = $this->post($url, $data)->assertStatus(302)->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertStringStartsWith('https://api.whatsapp.com/send?', $response->headers->get('Location'));
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $parameters);
+        $this->assertSame(['phone' => '51987654321', 'text' => $edited], $parameters);
+        $this->assertDatabaseHas('whatsapp_actividad', ['tipo' => 'reprogramacion', 'id_entidad' => $aviso->id_aviso, 'destinatario' => '********321', 'accion' => 'REDIRECCION_SOLICITADA']);
+        $this->assertNull($aviso->fresh()->confirmado_en);
+        $this->post($url, array_merge($data, ['accion' => 'copiar']))->assertOk()->assertJson(['registrado' => true]);
+        $this->post($url, array_merge($data, ['fingerprint' => str_repeat('a', 64)]))->assertStatus(409);
+        $this->post($url, array_merge($data, ['mensaje' => "Hola \u{FFFD}"]))->assertStatus(422);
+        $this->actingAs($this->usuario('CONTABILIDAD'))->post($url, $data)->assertForbidden();
+        $this->actingAs($this->counter);
+        $this->app->instance('env', 'production');
+        $this->post($url, $data)->assertStatus(419);
+        $this->app->instance('env', 'testing');
+        Http::assertNothingSent();
+    }
+
+    public function test_aviso_de_prueba_no_usa_cliente_real_y_admite_conversacion_vacia(): void
+    {
+        config(['whatsapp.test_mode' => true]);
+        $reservation = $this->reservar($this->salida, $this->cliente);
+        $this->actingAs($this->counter);
+        $cambio = $this->reprogramar($this->salida->fecha->toDateString(), '09:15');
+        $aviso = $cambio->avisos()->firstOrFail();
+        $message = $this->get(route('reprogramaciones.show', $cambio))->assertOk()->viewData('mensajes')->get($aviso->id_aviso);
+        $this->assertStringNotContainsString($reservation->codigo, $message['texto']);
+        $this->assertStringContainsString('[PRUEBA 18 EXPERIENCE]', $message['texto']);
+        $data = ['accion' => 'abrir', 'fingerprint' => $message['fingerprint'], 'mensaje' => 'DATOS_PRIVADOS'];
+        $url = route('reprogramaciones.whatsapp', $aviso);
+        $response = $this->post($url, $data)->assertStatus(302);
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $parameters);
+        $this->assertSame(['phone' => '51999999999', 'text' => $message['texto']], $parameters);
+        $this->post($url, array_merge($data, ['accion' => 'conversacion']))->assertRedirect('https://api.whatsapp.com/send?phone=51999999999');
+        config(['whatsapp.enabled' => false]);
+        $this->get(route('reprogramaciones.show', $cambio))->assertOk()->assertDontSee('Abrir WhatsApp')->assertSee('Copiar mensaje');
+        $this->post($url, $data)->assertStatus(422)->assertHeaderMissing('Location');
+        config(['whatsapp.enabled' => true]);
+        app(ReservaService::class)->cancelar($reservation->id_reserva, 'Cancelación de prueba', $this->counter->id_usuario);
+        $this->post($url, $data)->assertStatus(422)->assertHeaderMissing('Location');
+        $this->assertDatabaseMissing('whatsapp_actividad', ['accion' => 'ENVIADO']);
     }
 
     private function usuario(string $rol): Usuario

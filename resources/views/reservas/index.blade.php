@@ -82,14 +82,20 @@
                             <button type="button" class="btn btn-sm btn-outline-info btn-ver-reserva" data-id="{{ $r->id_reserva }}" title="Ver Manifiesto y Detalles">
                                 <i class="bi bi-people"></i> Manifiesto
                             </button>
-                            @php
-                                $telCliRes = preg_replace('/[^0-9]/', '', $r->cotizacion->cliente->persona->telefono ?? '');
-                                $msgWsRes = urlencode("¡Hola " . ($r->cotizacion->cliente->persona->nombres ?? 'cliente') . "! Tu reserva " . $r->codigo . " con 18 Grados Sur está CONFIRMADA. ¡Te esperamos!");
-                            @endphp
-                            @if(!empty($telCliRes))
-                            <a href="https://wa.me/51{{ $telCliRes }}?text={{ $msgWsRes }}" target="_blank" class="btn btn-sm btn-outline-success" title="Enviar por WhatsApp">
-                                <i class="bi bi-whatsapp"></i>
-                            </a>
+                            @if($r->estado === 'CONFIRMADA')
+                                @include('whatsapp.actions', ['waType' => 'reserva', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Confirmación'])
+                            @endif
+                            @if($r->estado !== 'CANCELADA')
+                                @include('whatsapp.actions', ['waType' => 'itinerario', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Itinerario'])
+                            @endif
+                            @if($r->estado !== 'CANCELADA')
+                                @include('whatsapp.actions', ['waType' => 'voucher', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Boleto'])
+                            @endif
+                            @if($r->estado === 'CONFIRMADA')
+                                @include('whatsapp.actions', ['waType' => 'recordatorio', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Recordatorio'])
+                            @endif
+                            @if($r->estado === 'COMPLETADA')
+                                @include('whatsapp.actions', ['waType' => 'satisfaccion', 'waEntity' => 'reserva', 'waId' => $r->id_reserva, 'waLabel' => 'Opinión'])
                             @endif
                             @if($r->estado === 'CONFIRMADA')
                             <a href="{{ route('pagos.index', ['registrar' => $r->id_cotizacion]) }}" class="btn btn-sm btn-outline-success" title="Registrar pago" aria-label="Registrar pago de {{ $r->codigo }}">

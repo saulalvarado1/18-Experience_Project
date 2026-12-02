@@ -20,6 +20,8 @@ use App\Modules\PortalCliente\Controllers\PortalClienteController;
 use App\Modules\PortalCliente\Controllers\RegistroClienteController;
 use App\Modules\AsistenteIA\Controllers\AsistenteIaController;
 
+require __DIR__.'/whatsapp.php';
+
 // --- Rutas Públicas de Acceso (CU01 y Registro B2C) ---
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
@@ -88,6 +90,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/salidas/reprogramaciones/avisos', [ReprogramacionController::class, 'avisos'])->name('reprogramaciones.avisos');
         Route::get('/salidas/reprogramaciones/{reprogramacion}', [ReprogramacionController::class, 'show'])->name('reprogramaciones.show');
         Route::post('/salidas/reprogramaciones/avisos/{aviso}/confirmacion', [ReprogramacionController::class, 'confirmar'])->name('reprogramaciones.confirmar');
+        Route::post('/salidas/reprogramaciones/avisos/{aviso}/whatsapp', [ReprogramacionController::class, 'whatsapp'])->middleware('throttle:30,1')->name('reprogramaciones.whatsapp');
 
         Route::get('/salidas/{salida}/asistencia', [AsistenciaController::class, 'show'])->name('asistencia.show');
         Route::post('/salidas/{salida}/asistencia/{detalle}/{persona}', [AsistenciaController::class, 'marcar'])
