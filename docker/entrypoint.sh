@@ -41,6 +41,7 @@ php -r '
     $pdo->exec(file_get_contents("database/sql/2026_11_30_comprobantes_pago.sql"));
     $pdo->exec(file_get_contents("database/sql/2026_11_30_lista_espera_salida.sql"));
     $pdo->exec(file_get_contents("database/sql/2026_11_30_reprogramaciones_salida.sql"));
+    $pdo->exec(file_get_contents("database/sql/2026_11_30_asistencia_salida.sql"));
 '
 
 # Enlace simbolico para storage

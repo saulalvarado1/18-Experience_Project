@@ -37,3 +37,7 @@ Desde **Salidas**, abre **Lista de espera** en la salida correspondiente e inscr
 ## Avisos de reprogramación
 
 Al editar la fecha u hora de una salida, abre **Reprogramaciones** para ver las reservas que tenía confirmadas. Desde **Preparar mensaje** puedes editar el texto, copiarlo o abrirlo en WhatsApp. Registra la respuesta con **Marcar confirmada**. Un nuevo cambio vuelve a solicitar confirmación y conserva el historial anterior.
+
+## Asistencia y cierre del abordaje
+
+En **Reservas → Manifiesto**, abre **Asistencia** para la salida correspondiente. Marca a cada pasajero como presente o ausente. Cuando todos estén marcados, usa **Cerrar abordaje** para guardar el total de presentes y ausentes y la lista de quienes faltaron. El resumen conserva los datos del momento del cierre.
