@@ -26,16 +26,22 @@ class CotizacionService
         if (!empty($filtros['termino'])) {
             $t = '%' . trim($filtros['termino']) . '%';
             $query->where(function ($q) use ($t) {
-                $q->where('codigo', 'like', $t)
+                $q->where('codigo', 'ilike', $t)
                   ->orWhereHas('cliente.persona', function ($qp) use ($t) {
                       $qp->where('numero_documento', 'like', $t)
-                         ->orWhere('nombres', 'like', $t)
-                         ->orWhere('apellidos', 'like', $t);
+                         ->orWhereRaw("concat_ws(' ', nombres, apellidos) ILIKE ?", [$t]);
                   });
             });
         }
 
-        return $query->paginate(15);
+        if (!empty($filtros['desde'])) {
+            $query->whereDate('fecha_cotizacion', '>=', $filtros['desde']);
+        }
+        if (!empty($filtros['hasta'])) {
+            $query->whereDate('fecha_cotizacion', '<=', $filtros['hasta']);
+        }
+
+        return $query->paginate(15)->withQueryString();
     }
 
     public function obtenerPorId(int $idCotizacion): Cotizacion
@@ -50,19 +56,16 @@ class CotizacionService
         ])->findOrFail($idCotizacion);
     }
 
-    public function generarCodigo(): string
+    private function generarCodigo(): string
     {
-        $prefijo = 'COT-' . date('Y');
-        $ultimo = Cotizacion::where('codigo', 'like', "{$prefijo}-%")
-            ->orderBy('id_cotizacion', 'desc')
-            ->value('codigo');
+        $prefijo = 'COT-' . now()->format('Ymd-His') . '-';
+        DB::select('select pg_advisory_xact_lock(hashtext(?))', [$prefijo]);
 
-        $numero = 1;
-        if ($ultimo && preg_match('/COT-\d{4}-(\d+)/', $ultimo, $matches)) {
-            $numero = ((int) $matches[1]) + 1;
-        }
+        do {
+            $codigo = $prefijo . strtoupper(bin2hex(random_bytes(2)));
+        } while (Cotizacion::where('codigo', $codigo)->exists());
 
-        return sprintf('%s-%04d', $prefijo, $numero);
+        return $codigo;
     }
 
     public function crear(array $datos, array $items, int $idUsuarioCounter): Cotizacion
@@ -180,6 +183,10 @@ class CotizacionService
             }
 
             $idSalida = !empty($item['id_salida']) ? (int) $item['id_salida'] : null;
+            if (!$idSalida && $producto->tipo_producto === 'TOUR_LOCAL') {
+                throw new InvalidArgumentException("Seleccione una salida para el tour local '{$producto->nombre}'.");
+            }
+
             $clave = $producto->id_producto . '-' . ($idSalida ?? 'sin-salida');
             if (isset($vistos[$clave])) {
                 throw new InvalidArgumentException("El servicio '{$producto->nombre}' está repetido con la misma salida.");
@@ -195,7 +202,7 @@ class CotizacionService
                     throw new InvalidArgumentException("La salida no está disponible para cotizar (Estado: {$salida->estado}).");
                 }
                 // CU15 paso 3-4: solo salidas futuras y con cupos (la cotización no reserva cupos)
-                if ($salida->fecha->lt(now()->startOfDay())) {
+                if (!$salida->estaProgramadaAFuturo()) {
                     throw new InvalidArgumentException("La salida del {$salida->fecha->format('d/m/Y')} ya pasó; elija otra fecha.");
                 }
                 $disponibles = (int) $salida->disponibilidad->disponibles;
@@ -204,7 +211,7 @@ class CotizacionService
                 }
             }
 
-            $precioUnitario = isset($item['precio_unitario']) && $item['precio_unitario'] > 0
+            $precioUnitario = isset($item['precio_unitario'])
                 ? round((float) $item['precio_unitario'], 2)
                 : (float) $producto->precio_base;
             $adicional = isset($item['monto_adicional']) ? round((float) $item['monto_adicional'], 2) : 0.00;
@@ -249,29 +256,20 @@ class CotizacionService
                     throw new InvalidArgumentException("La cotización ha expirado su fecha de vigencia.");
                 }
 
-                // Verificar cupos en salidas asociadas
-                foreach ($cotizacion->detalles as $det) {
-                    if ($det->id_salida) {
-                        $disponibilidad = DB::table('vw_disponibilidad_salida')
-                            ->where('id_salida', $det->id_salida)
-                            ->first();
+                $detalles = $cotizacion->detalles()->with('producto')->get();
+                $salidas = Salida::whereKey($detalles->pluck('id_salida')->filter()->unique()->values()->all())
+                    ->orderBy('id_salida')->lockForUpdate()->get()->keyBy('id_salida');
 
-                        if ($disponibilidad && $disponibilidad->cupos_disponibles < $det->cantidad_pasajeros) {
-                            $cotizacion->estado = 'SIN_DISPONIBILIDAD';
-                            $cotizacion->observacion = ($cotizacion->observacion ? $cotizacion->observacion . " | " : "")
-                                . "Sin cupos suficientes al intentar aceptar (" . now()->format('d/m/Y H:i') . ")";
-                            $cotizacion->save();
-
-                            Auditoria::registrar(
-                                $idUsuario,
-                                'COTIZACION_SIN_DISPONIBILIDAD',
-                                'cotizacion',
-                                $cotizacion->id_cotizacion,
-                                "No hay cupos suficientes para salida {$det->id_salida}."
-                            );
-
-                            return $cotizacion;
-                        }
+                foreach ($detalles as $det) {
+                    $salida = $salidas->get($det->id_salida);
+                    if (!$det->id_salida && $det->producto->tipo_producto !== 'TOUR_LOCAL') {
+                        continue;
+                    }
+                    if (!$salida || !$salida->estaProgramadaAFuturo()
+                        || $salida->disponibilidad->disponibles < $det->cantidad_pasajeros) {
+                        throw new InvalidArgumentException(
+                            'La cotización ya no tiene disponibilidad suficiente. Edítela y seleccione otra salida.'
+                        );
                     }
                 }
             }

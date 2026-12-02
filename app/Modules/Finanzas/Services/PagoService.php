@@ -28,9 +28,20 @@ class PagoService
         return max(0.0, round($saldo, 2));
     }
 
+    public function saldoDisponible(Cotizacion $cotizacion): float
+    {
+        $comprometido = (float) $cotizacion->pagos()
+            ->whereIn('estado', ['PENDIENTE_VALIDACION', 'VALIDADO'])
+            ->sum(DB::raw('monto_base - monto_base_devuelto'));
+
+        return max(0.0, round((float) $cotizacion->total - $comprometido, 2));
+    }
+
     public function listar(array $filtros = [])
     {
         $query = Pago::with(['metodoPago', 'cotizacion.cliente.persona', 'usuarioRegistro', 'usuarioValidacion'])
+            ->addSelect(['tiene_comprobante' => DB::table('pago_comprobante')
+                ->selectRaw('true')->whereColumn('pago_comprobante.id_pago', 'pago.id_pago')])
             ->orderBy('id_pago', 'desc');
 
         if (!empty($filtros['estado']) && $filtros['estado'] !== 'TODOS') {
@@ -49,7 +60,7 @@ class PagoService
             $query->whereDate('fecha_pago', '<=', $filtros['fecha_hasta']);
         }
 
-        return $query->paginate(15);
+        return $query->paginate(15)->withQueryString();
     }
 
     public function registrar(array $datos, ?UploadedFile $comprobante, int $idUsuario): Pago
@@ -60,7 +71,7 @@ class PagoService
 
             // Solo cotizaciones ACEPTADA o con reserva activa pueden recibir pagos
             $tieneReserva = Reserva::where('id_cotizacion', $idCotizacion)
-                ->whereIn('estado', ['CONFIRMADA', 'COMPLETADA'])
+                ->where('estado', 'CONFIRMADA')
                 ->exists();
 
             if ($cotizacion->estado !== 'ACEPTADA' && !$tieneReserva) {
@@ -72,14 +83,15 @@ class PagoService
                 throw new InvalidArgumentException("El monto base debe ser mayor a 0.");
             }
 
-            // Validar que suma de montos no rechazados no exceda el total
-            $acumuladoNoRechazado = (float) Pago::where('id_cotizacion', $idCotizacion)
-                ->whereIn('estado', ['PENDIENTE_VALIDACION', 'VALIDADO'])
-                ->sum(DB::raw('monto_base - monto_base_devuelto'));
-
-            if (($acumuladoNoRechazado + $montoBase) > ((float) $cotizacion->total + 0.01)) {
-                $maximoPermitido = max(0.0, round((float) $cotizacion->total - $acumuladoNoRechazado, 2));
-                throw new InvalidArgumentException("El monto excede el saldo restante de la cotización. Máximo registrable: S/ {$maximoPermitido}");
+            $maximoPermitido = $this->saldoDisponible($cotizacion);
+            if ($tieneReserva && $this->montoValidado($idCotizacion) >= (float) $cotizacion->total) {
+                throw new InvalidArgumentException('Esta reserva ya se encuentra totalmente pagada.');
+            }
+            if ($montoBase > $maximoPermitido) {
+                throw new InvalidArgumentException(
+                    "El monto excede el saldo restante de la cotización. Máximo registrable: {$cotizacion->moneda} "
+                    . number_format($maximoPermitido, 2)
+                );
             }
 
             $metodo = MetodoPago::findOrFail((int) $datos['id_metodo_pago']);
@@ -103,11 +115,6 @@ class PagoService
             }
             $montoTotal = round($montoBase + $recargo, 2);
 
-            $rutaComprobante = null;
-            if ($comprobante && $comprobante->isValid()) {
-                $rutaComprobante = $comprobante->store('comprobantes', 'local');
-            }
-
             $requiereVal = (bool) $metodo->requiere_validacion;
             $estadoInicial = $requiereVal ? 'PENDIENTE_VALIDACION' : 'VALIDADO';
             $idValidador = $requiereVal ? null : $idUsuario;
@@ -125,10 +132,16 @@ class PagoService
                 'monto_total_pagado' => $montoTotal,
                 'estado' => $estadoInicial,
                 'numero_operacion' => $datos['numero_operacion'] ?? null,
-                'ruta_comprobante' => $rutaComprobante,
                 'fecha_validacion' => $fechaVal,
                 'observacion' => $datos['observacion'] ?? null,
             ]);
+
+            if ($comprobante && $comprobante->isValid()) {
+                DB::insert(
+                    "INSERT INTO pago_comprobante (id_pago, mime, contenido) VALUES (?, ?, decode(?, 'base64'))",
+                    [$pago->id_pago, $comprobante->getMimeType(), base64_encode($comprobante->get())]
+                );
+            }
 
             Auditoria::registrar(
                 $idUsuario,

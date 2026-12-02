@@ -7,6 +7,8 @@ use App\Modules\Catalogo\Models\ProductoTuristico;
 use App\Modules\Catalogo\Models\Servicio;
 use App\Modules\Seguridad\Models\Auditoria;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class CatalogoService
 {
@@ -212,103 +214,87 @@ class CatalogoService
 
     public function crearProducto(array $datos, int $idUsuario): ProductoTuristico
     {
-        $codigo = strtoupper(trim($datos['codigo'] ?? ''));
-        $nombre = trim($datos['nombre'] ?? '');
-        $tipo = $datos['tipo_producto'] ?? 'TOUR_LOCAL';
-        $precio = (float) ($datos['precio_base'] ?? 0);
-        $porcentajeReserva = (float) ($datos['porcentaje_reserva'] ?? 50);
+        $datos = $this->validarProducto($datos + [
+            'tipo_producto' => 'TOUR_LOCAL',
+            'moneda' => 'PEN',
+            'porcentaje_reserva' => 50,
+            'minimo_pasajeros' => 1,
+            'duracion_dias' => 1,
+            'precio_base' => 0,
+        ]);
 
-        if (empty($codigo) || empty($nombre)) {
-            throw new \InvalidArgumentException('El código y el nombre del tour son obligatorios.');
-        }
-
-        if (ProductoTuristico::where('codigo', $codigo)->exists()) {
-            throw new \InvalidArgumentException('El código de tour ya se encuentra registrado.');
-        }
-
-        if ($precio < 0) {
-            throw new \InvalidArgumentException('El precio base debe ser mayor o igual a cero.');
-        }
-
-        // Regla RN05: Tours locales requieren mínimo 50% de anticipo
-        if ($tipo === 'TOUR_LOCAL' && $porcentajeReserva < 50) {
-            throw new \InvalidArgumentException('Los tours locales exigen un porcentaje de anticipo mínimo del 50%.');
-        }
-
-        return DB::transaction(function () use ($datos, $codigo, $nombre, $tipo, $precio, $porcentajeReserva, $idUsuario) {
-            $producto = ProductoTuristico::create([
-                'codigo' => $codigo,
-                'nombre' => $nombre,
-                'tipo_producto' => $tipo,
-                'descripcion' => $datos['descripcion'] ?? null,
-                'itinerario' => $datos['itinerario'] ?? null,
-                'duracion_dias' => !empty($datos['duracion_dias']) ? (int) $datos['duracion_dias'] : 1,
-                'precio_base' => $precio,
-                'moneda' => $datos['moneda'] ?? 'PEN',
-                'porcentaje_reserva' => $porcentajeReserva,
-                'minimo_pasajeros' => !empty($datos['minimo_pasajeros']) ? (int) $datos['minimo_pasajeros'] : 1,
-                'activo' => true,
-            ]);
-
-            Auditoria::registrar($idUsuario, 'CREAR_PRODUCTO', 'producto_turistico', $producto->id_producto, "Producto creado: [{$codigo}] {$nombre}");
+        return DB::transaction(function () use ($datos, $idUsuario) {
+            $producto = ProductoTuristico::create($datos + ['activo' => true]);
+            Auditoria::registrar($idUsuario, 'CREAR_PRODUCTO', 'producto_turistico', $producto->id_producto,
+                "Producto creado: [{$producto->codigo}] {$producto->nombre}");
 
             return $producto;
         });
     }
 
-    /**
-     * CU09 flujo 1a – Editar producto con las mismas validaciones del registro; el precio no se edita aquí (CU11).
-     */
     public function actualizarProducto(int $id, array $datos, int $idUsuario): ProductoTuristico
     {
-        $codigo = strtoupper(trim($datos['codigo'] ?? ''));
-        $nombre = trim($datos['nombre'] ?? '');
-        $tipo = $datos['tipo_producto'] ?? '';
-        $moneda = $datos['moneda'] ?? 'PEN';
-        $porcentaje = (float) ($datos['porcentaje_reserva'] ?? 0);
-        $minimo = (int) ($datos['minimo_pasajeros'] ?? 0);
-        $duracion = (int) ($datos['duracion_dias'] ?? 0);
+        $datos = $this->validarProducto($datos, $id);
 
-        if ($codigo === '' || $nombre === '') {
-            throw new \InvalidArgumentException('El código y el nombre del tour son obligatorios.');
-        }
-        if (!in_array($tipo, ['TOUR_LOCAL', 'PAQUETE_NACIONAL', 'PAQUETE_INTERNACIONAL'], true)) {
-            throw new \InvalidArgumentException('Seleccione un tipo de producto válido.');
-        }
-        if (!in_array($moneda, ['PEN', 'USD'], true)) {
-            throw new \InvalidArgumentException('La moneda debe ser PEN o USD.');
-        }
-        if ($porcentaje <= 0 || $porcentaje > 100) {
-            throw new \InvalidArgumentException('El porcentaje de reserva debe estar entre 1 y 100.');
-        }
-        if ($tipo === 'TOUR_LOCAL' && $porcentaje < 50) {
-            throw new \InvalidArgumentException('Los tours locales exigen un porcentaje de anticipo mínimo del 50%.');
-        }
-        if ($minimo < 1 || $duracion < 1) {
-            throw new \InvalidArgumentException('El mínimo de pasajeros y la duración deben ser al menos 1.');
-        }
-        if (ProductoTuristico::where('codigo', $codigo)->where('id_producto', '!=', $id)->exists()) {
-            throw new \InvalidArgumentException('El código de tour ya se encuentra registrado.');
-        }
-
-        return DB::transaction(function () use ($id, $datos, $codigo, $nombre, $tipo, $moneda, $porcentaje, $minimo, $duracion, $idUsuario) {
+        return DB::transaction(function () use ($id, $datos, $idUsuario) {
             $producto = ProductoTuristico::whereKey($id)->lockForUpdate()->firstOrFail();
-            $producto->update([
-                'codigo' => $codigo,
-                'nombre' => $nombre,
-                'tipo_producto' => $tipo,
-                'moneda' => $moneda,
-                'porcentaje_reserva' => $porcentaje,
-                'minimo_pasajeros' => $minimo,
-                'duracion_dias' => $duracion,
-                'descripcion' => trim((string) ($datos['descripcion'] ?? '')) ?: null,
-                'itinerario' => trim((string) ($datos['itinerario'] ?? '')) ?: null,
-            ]);
-
-            Auditoria::registrar($idUsuario, 'EDITAR_PRODUCTO', 'producto_turistico', $producto->id_producto, "Producto editado: [{$codigo}] {$nombre}");
+            $producto->update($datos);
+            Auditoria::registrar($idUsuario, 'EDITAR_PRODUCTO', 'producto_turistico', $producto->id_producto,
+                "Producto editado: [{$producto->codigo}] {$producto->nombre}");
 
             return $producto;
         });
+    }
+
+    private function validarProducto(array $datos, ?int $id = null): array
+    {
+        foreach (['codigo', 'nombre', 'descripcion', 'itinerario'] as $campo) {
+            if (is_string($datos[$campo] ?? null)) {
+                $datos[$campo] = trim($datos[$campo]);
+            }
+        }
+        if (is_string($datos['codigo'] ?? null)) {
+            $datos['codigo'] = mb_strtoupper($datos['codigo']);
+        }
+
+        $codigoUnico = Rule::unique('producto_turistico', 'codigo');
+        if ($id !== null) {
+            $codigoUnico->ignore($id, 'id_producto');
+        }
+
+        $reglas = [
+            'codigo' => ['required', 'string', 'max:30', $codigoUnico],
+            'nombre' => 'required|string|max:150',
+            'tipo_producto' => 'required|in:TOUR_LOCAL,PAQUETE_NACIONAL,PAQUETE_INTERNACIONAL',
+            'moneda' => 'required|in:PEN,USD',
+            'porcentaje_reserva' => 'required|numeric|between:1,100',
+            'minimo_pasajeros' => 'required|integer|between:1,32767',
+            'duracion_dias' => 'required|integer|between:1,32767',
+            'descripcion' => 'nullable|string',
+            'itinerario' => 'nullable|string',
+        ];
+        if ($id === null) {
+            $reglas['precio_base'] = 'required|numeric|between:0,99999999.99';
+        }
+
+        $validacion = Validator::make($datos, $reglas, [
+            'codigo.unique' => 'El código de tour ya se encuentra registrado.',
+            'tipo_producto.in' => 'Seleccione un tipo de producto válido.',
+            'moneda.in' => 'La moneda debe ser PEN o USD.',
+            'porcentaje_reserva.between' => 'El porcentaje de reserva debe estar entre 1 y 100.',
+            'minimo_pasajeros.between' => 'El mínimo de pasajeros debe estar entre 1 y 32767.',
+            'duracion_dias.between' => 'La duración debe estar entre 1 y 32767 días.',
+        ]);
+        if ($validacion->fails()) {
+            throw new \InvalidArgumentException($validacion->errors()->first());
+        }
+
+        $validados = $validacion->validated();
+        if ($validados['tipo_producto'] === 'TOUR_LOCAL' && (float) $validados['porcentaje_reserva'] < 50) {
+            throw new \InvalidArgumentException('Los tours locales exigen un porcentaje de anticipo mínimo del 50%.');
+        }
+
+        return $validados + ['descripcion' => null, 'itinerario' => null];
     }
 
     /**
@@ -338,14 +324,15 @@ class CatalogoService
             throw new \InvalidArgumentException('Debe ingresar el motivo de la actualización de precio.');
         }
 
-        $producto = ProductoTuristico::findOrFail($id);
-        $precioAnterior = (float) $producto->precio_base;
+        $nuevoPrecio = round($nuevoPrecio, 2);
 
-        if (abs($precioAnterior - $nuevoPrecio) < 0.001) {
-            throw new \InvalidArgumentException('El nuevo precio no puede ser igual al precio actual.');
-        }
+        return DB::transaction(function () use ($id, $nuevoPrecio, $motivo, $idUsuario) {
+            $producto = ProductoTuristico::whereKey($id)->lockForUpdate()->firstOrFail();
+            $precioAnterior = (float) $producto->precio_base;
+            if ($precioAnterior === $nuevoPrecio) {
+                throw new \InvalidArgumentException('El nuevo precio no puede ser igual al precio actual.');
+            }
 
-        return DB::transaction(function () use ($producto, $precioAnterior, $nuevoPrecio, $motivo, $idUsuario) {
             $producto->precio_base = $nuevoPrecio;
             $producto->save();
 

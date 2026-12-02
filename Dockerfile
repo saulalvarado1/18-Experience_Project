@@ -27,6 +27,9 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     intl \
     opcache
 
+# Admitir los comprobantes de hasta 5 MB del módulo de pagos.
+RUN printf 'upload_max_filesize=5M\npost_max_size=8M\n' > /usr/local/etc/php/conf.d/uploads.ini
+
 # Habilitar mod_rewrite en Apache
 RUN a2enmod rewrite
 

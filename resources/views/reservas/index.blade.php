@@ -92,6 +92,9 @@
                             </a>
                             @endif
                             @if($r->estado === 'CONFIRMADA')
+                            <a href="{{ route('pagos.index', ['registrar' => $r->id_cotizacion]) }}" class="btn btn-sm btn-outline-success" title="Registrar pago" aria-label="Registrar pago de {{ $r->codigo }}">
+                                <i class="bi bi-cash-stack"></i>
+                            </a>
                             <a href="{{ route('reservas.edit', $r->id_reserva) }}" class="btn btn-sm btn-outline-secondary" title="Modificar pasajeros y recojo">
                                 <i class="bi bi-pencil-square"></i>
                             </a>

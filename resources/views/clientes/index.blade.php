@@ -128,6 +128,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="formCliente" method="POST" action="{{ route('clientes.store') }}">
+                @if(request('origen') === 'cotizacion')
+                    <input type="hidden" name="origen" value="cotizacion">
+                @endif
                 @csrf
                 <input type="hidden" name="_method" id="formMethod" value="POST">
 
@@ -377,5 +380,11 @@
                 });
             });
     }
+    @if(request('origen') === 'cotizacion')
+        document.addEventListener('DOMContentLoaded', function () {
+            prepararNuevoCliente();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCliente')).show();
+        });
+    @endif
 </script>
 @endsection

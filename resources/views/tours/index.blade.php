@@ -251,7 +251,7 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-semibold">Anticipo Reserva (%) *</label>
-                            <input type="number" step="0.01" class="form-control" name="porcentaje_reserva" id="porcentaje_reserva" value="50" min="50" required>
+                            <input type="number" step="0.01" class="form-control" name="porcentaje_reserva" id="porcentaje_reserva" value="50" min="50" max="100" required>
                             <small class="text-muted" style="font-size: 0.75rem;">Mínimo 50% en Tours Locales (RN05)</small>
                         </div>
                         <div class="col-md-4">
@@ -336,7 +336,7 @@
             input.min = "50";
             if (parseFloat(input.value) < 50) input.value = "50";
         } else {
-            input.min = "10";
+            input.min = "1";
         }
     }
 

@@ -19,14 +19,14 @@
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-body">
         <form method="GET" action="{{ route('cotizaciones.index') }}" class="row g-2 align-items-center">
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input type="text" name="termino" class="form-control" placeholder="Buscar por código COT, documento o cliente..." value="{{ $filtros['termino'] ?? '' }}">
+                    <input type="text" name="termino" aria-label="Buscar código, documento o cliente" class="form-control" placeholder="Buscar por código COT, documento o cliente..." value="{{ $filtros['termino'] ?? '' }}">
                 </div>
             </div>
-            <div class="col-md-4">
-                <select name="estado" class="form-select">
+            <div class="col-md-2">
+                <select aria-label="Estado de la cotización" name="estado" class="form-select">
                     <option value="TODOS" {{ ($filtros['estado'] ?? '') === 'TODOS' ? 'selected' : '' }}>Todos los estados</option>
                     <option value="VIGENTE" {{ ($filtros['estado'] ?? '') === 'VIGENTE' ? 'selected' : '' }}>VIGENTE</option>
                     <option value="ACEPTADA" {{ ($filtros['estado'] ?? '') === 'ACEPTADA' ? 'selected' : '' }}>ACEPTADA</option>
@@ -34,6 +34,14 @@
                     <option value="CANCELADA" {{ ($filtros['estado'] ?? '') === 'CANCELADA' ? 'selected' : '' }}>CANCELADA</option>
                     <option value="SIN_DISPONIBILIDAD" {{ ($filtros['estado'] ?? '') === 'SIN_DISPONIBILIDAD' ? 'selected' : '' }}>SIN DISPONIBILIDAD</option>
                 </select>
+            </div>
+            <div class="col-md-2">
+                <label for="cotDesde" class="form-label mb-1">Desde</label>
+                <input type="date" id="cotDesde" name="desde" class="form-control" value="{{ $filtros['desde'] ?? '' }}">
+            </div>
+            <div class="col-md-2">
+                <label for="cotHasta" class="form-label mb-1">Hasta</label>
+                <input type="date" id="cotHasta" name="hasta" class="form-control" value="{{ $filtros['hasta'] ?? '' }}">
             </div>
             <div class="col-md-2">
                 <button type="submit" class="btn btn-secondary w-100"><i class="bi bi-funnel me-1"></i> Filtrar</button>
@@ -89,6 +97,9 @@
                     </td>
                     <td class="text-end">
                         <div class="btn-group">
+                            <a href="{{ route('cotizaciones.show', $c->id_cotizacion) }}" class="btn btn-sm btn-outline-secondary" title="Ver cotización" aria-label="Ver cotización {{ $c->codigo }}">
+                                <i class="bi bi-eye"></i>
+                            </a>
                             <a href="{{ route('cotizaciones.pdf', $c->id_cotizacion) }}" class="btn btn-sm btn-outline-danger" title="Descargar PDF">
                                 <i class="bi bi-file-earmark-pdf"></i> PDF
                             </a>
@@ -99,6 +110,11 @@
                             @if(!empty($telCliente))
                             <a href="https://wa.me/51{{ $telCliente }}?text={{ $msgWs }}" target="_blank" class="btn btn-sm btn-outline-success" title="Enviar por WhatsApp">
                                 <i class="bi bi-whatsapp"></i>
+                            </a>
+                            @endif
+                            @if($c->estado === 'ACEPTADA')
+                            <a href="{{ route('pagos.index', ['registrar' => $c->id_cotizacion]) }}" class="btn btn-sm btn-outline-success" title="Registrar pago" aria-label="Registrar pago de {{ $c->codigo }}">
+                                <i class="bi bi-cash-stack"></i>
                             </a>
                             @endif
                             @if($c->estado === 'VIGENTE')

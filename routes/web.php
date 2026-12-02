@@ -105,7 +105,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['rol:GERENTE,COUNTER,CONTABILIDAD'])->group(function () {
         // Pagos - Listado, Registro y Visualización de comprobante (CU18)
         Route::get('/pagos', [PagoController::class, 'index'])->name('pagos.index');
-        Route::post('/pagos', [PagoController::class, 'store'])->name('pagos.store');
+        Route::post('/pagos', [PagoController::class, 'store'])->middleware('rol:GERENTE,COUNTER')->name('pagos.store');
         Route::get('/pagos/{id}/comprobante', [PagoController::class, 'comprobante'])->name('pagos.comprobante');
     });
 

@@ -4,7 +4,6 @@ namespace App\Modules\Ventas\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Catalogo\Models\ProductoTuristico;
-use App\Modules\Catalogo\Models\Salida;
 use App\Modules\Clientes\Models\Cliente;
 use App\Modules\Ventas\Models\Cotizacion;
 use App\Modules\Ventas\Services\CotizacionService;
@@ -23,7 +22,10 @@ class CotizacionController extends Controller
 
     public function index(Request $request)
     {
-        $filtros = [
+        $filtros = $request->validate([
+            'desde' => 'nullable|date_format:Y-m-d',
+            'hasta' => 'nullable|date_format:Y-m-d' . ($request->filled('desde') ? '|after_or_equal:desde' : ''),
+        ]) + [
             'estado' => $request->query('estado', 'TODOS'),
             'termino' => $request->query('termino'),
         ];
@@ -35,9 +37,7 @@ class CotizacionController extends Controller
     public function create(Request $request)
     {
         $clientes = Cliente::with('persona')->where('activo', 1)->get();
-        $productos = ProductoTuristico::where('activo', 1)->with(['salidas' => function ($q) {
-            $q->where('estado', 'PROGRAMADA')->where('fecha', '>=', now()->toDateString())->orderBy('fecha', 'asc');
-        }])->get();
+        $productos = ProductoTuristico::where('activo', 1)->with('salidas', fn ($q) => $q->paraCotizar())->get();
 
         $itemsIniciales = old('items', []);
         if (empty($itemsIniciales) && $request->filled('tour_id')) {
@@ -59,20 +59,16 @@ class CotizacionController extends Controller
             return redirect()->route('cotizaciones.index')->with('error', 'Solo se pueden editar cotizaciones VIGENTES.');
         }
 
-        $idsSalidaActuales = $cotizacion->detalles->pluck('id_salida')->filter()->values();
         $clientes = collect();
-        $productos = ProductoTuristico::where('activo', 1)->with(['salidas' => function ($q) use ($idsSalidaActuales) {
-            $q->where(function ($w) use ($idsSalidaActuales) {
-                $w->where(fn ($p) => $p->where('estado', 'PROGRAMADA')->where('fecha', '>=', now()->toDateString()))
-                  ->orWhereIn('id_salida', $idsSalidaActuales); // conservar la salida ya cotizada
-            })->orderBy('fecha', 'asc');
-        }])->get();
+        $productos = ProductoTuristico::where('activo', 1)->with('salidas', fn ($q) => $q->paraCotizar())->get();
 
         $itemsIniciales = $cotizacion->detalles->map(fn ($d) => [
             'id_producto' => $d->id_producto,
             'id_salida' => $d->id_salida,
             'cantidad_pasajeros' => $d->cantidad_pasajeros,
             'precio_unitario' => (float) $d->precio_unitario,
+            'monto_adicional' => (float) $d->monto_adicional,
+            'observacion' => $d->observacion,
         ])->values()->all();
 
         return view('cotizaciones.create', compact('cotizacion', 'clientes', 'productos', 'itemsIniciales'));
@@ -140,10 +136,14 @@ class CotizacionController extends Controller
         }
     }
 
-    public function show($id)
+    public function show(Request $request, int $id)
     {
         $cotizacion = $this->cotizacionService->obtenerPorId((int) $id);
-        return response()->json($cotizacion);
+        if ($request->expectsJson()) {
+            return response()->json($cotizacion);
+        }
+
+        return view('cotizaciones.show', compact('cotizacion'));
     }
 
     public function cambiarEstado($id, Request $request)
@@ -173,15 +173,23 @@ class CotizacionController extends Controller
         $cotizacion = $this->cotizacionService->obtenerPorId((int) $id);
 
         $usuario = Auth::user();
-        if ($usuario && $usuario->tieneRol('CLIENTE')) {
+        $esCliente = $usuario?->tieneRol('CLIENTE');
+        if ($esCliente) {
             $cliente = $usuario->cliente;
             if (!$cliente || (int) $cotizacion->id_cliente !== (int) $cliente->id_cliente) {
                 abort(403, 'No tiene permisos suficientes para acceder a esta cotización.');
             }
         }
 
-        $pdf = $this->cotizacionService->generarPdf((int) $id);
+        try {
+            $pdf = $this->cotizacionService->generarPdf((int) $id);
 
-        return $pdf->download("Cotizacion_{$cotizacion->codigo}.pdf");
+            return $pdf->download("Cotizacion_{$cotizacion->codigo}.pdf");
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->route($esCliente ? 'portal.cotizaciones' : 'cotizaciones.index')
+                ->with('error', 'No se pudo generar el PDF.');
+        }
     }
 }
