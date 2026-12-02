@@ -1,57 +1,28 @@
-#!/bin/bash
-set -e
-
-echo "==> Iniciando 18 Experience Web en Docker..."
-
-# Copiar .env de docker si no existe
-if [ ! -f /var/www/html/.env ]; then
-    echo "==> Creando .env desde .env.docker..."
-    cp /var/www/html/.env.docker /var/www/html/.env
+#!/bin/sh
+set -eu
+if [ -z "${APP_KEY:-}" ] || [ -z "${DB_PASSWORD:-}" ]; then
+    echo 'ERROR: faltan APP_KEY o DB_PASSWORD. Genere la configuración local antes de iniciar.' >&2
+    exit 1
 fi
-
-# Permisos para storage y cache
-echo "==> Ajustando permisos de carpetas de almacenamiento..."
-chmod -R 777 /var/www/html/storage /var/www/html/bootstrap/cache
-
-# Esperar a que PostgreSQL esté listo
-echo "==> Esperando conexión con PostgreSQL (db:5432)..."
-until php -r "try { new PDO('pgsql:host=db;port=5432;dbname=db_18_experience', 'postgres', 'postgres'); exit(0); } catch (Exception \$e) { exit(1); }" > /dev/null 2>&1; do
-    echo "    PostgreSQL aún no está listo, esperando 2 segundos..."
+# Nunca copia .env.docker ni sustituye APP_KEY de una instalación existente.
+mkdir -p storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R u+rwX,g+rwX storage bootstrap/cache
+php artisan config:clear --quiet
+attempt=0
+until php artisan app:database-check --quiet; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 15 ]; then
+        echo 'ERROR: PostgreSQL o su esquema no están disponibles. Revise app:database-check y la recuperación documentada.' >&2
+        exit 1
+    fi
     sleep 2
 done
-echo "==> PostgreSQL conectado exitosamente."
-
-# El checkout limpio requiere las dependencias antes de ejecutar Artisan.
-if [ ! -f vendor/autoload.php ]; then
-    composer install --no-interaction --prefer-dist
+if php artisan list --raw | grep -q '^whatsapp:install '; then
+    php artisan db:seed --class=WhatsAppSeeder --force --quiet
 fi
-
-# Generar APP_KEY si falta
-if grep -q "APP_KEY=$" /var/www/html/.env || ! grep -q "APP_KEY=" /var/www/html/.env || grep -q "APP_KEY=base64:" /var/www/html/.env; then
-    if grep -q "APP_KEY=$" /var/www/html/.env; then
-        echo "==> Generando APP_KEY..."
-        php artisan key:generate --force
-    fi
-fi
-
-# Aplicar las actualizaciones del esquema también en volúmenes existentes.
-php -r '
-    $dsn = sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST"), getenv("DB_PORT"), getenv("DB_DATABASE"));
-    $pdo = new PDO($dsn, getenv("DB_USERNAME"), getenv("DB_PASSWORD"));
-    $pdo->exec(file_get_contents("database/sql/2026_11_30_comprobantes_pago.sql"));
-    $pdo->exec(file_get_contents("database/sql/2026_11_30_lista_espera_salida.sql"));
-    $pdo->exec(file_get_contents("database/sql/2026_11_30_reprogramaciones_salida.sql"));
-    $pdo->exec(file_get_contents("database/sql/2026_11_30_asistencia_salida.sql"));
-'
-
-# Enlace simbolico para storage
-php artisan storage:link --force || true
-
-# Limpieza de caches
-php artisan route:clear
-php artisan view:clear
-php artisan config:clear
-
-echo "==> 18 Experience Web lista en http://localhost:8000"
-
+php artisan route:clear --quiet
+php artisan view:clear --quiet
+php artisan storage:link --quiet
+echo 'Aplicación lista: conexión y esquema PostgreSQL comprobados.'
 exec apache2-foreground

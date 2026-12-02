@@ -25,6 +25,7 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     zip \
     bcmath \
     intl \
+    mbstring \
     opcache
 
 # Admitir los comprobantes de hasta 5 MB del módulo de pagos.
@@ -41,6 +42,14 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # Directorio de trabajo
 WORKDIR /var/www/html
+
+# Las credenciales se inyectan al ejecutar; nunca mediante ARG ni COPY de .env.
+COPY composer.json composer.lock ./
+RUN composer install --no-interaction --prefer-dist --no-scripts --no-autoloader
+COPY . .
+RUN mkdir -p storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && composer dump-autoload --optimize --no-interaction \
+    && chown -R www-data:www-data storage bootstrap/cache
 
 # Copiar script de entrada
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
