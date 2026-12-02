@@ -33,8 +33,9 @@ class WhatsAppTransportTest extends TestCase
         $this->assertSame('https', parse_url($url, PHP_URL_SCHEME));
         $this->assertSame('api.whatsapp.com', parse_url($url, PHP_URL_HOST));
         $this->assertSame('/send', parse_url($url, PHP_URL_PATH));
-        $this->assertSame(['phone' => '51999999999', 'text' => $message], WhatsAppLink::parameters($url));
-        $this->assertStringNotContainsString("\u{FFFD}", $message);
+        $parameters = WhatsAppLink::parameters($url);
+        $this->assertSame(['phone' => '51999999999', 'text' => $message], $parameters);
+        $this->assertStringNotContainsString("\u{FFFD}", $parameters['text']);
     }
 
     public static function unsafeLinks(): array
