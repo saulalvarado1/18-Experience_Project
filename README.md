@@ -33,3 +33,7 @@ http://localhost:8000
 ## Lista de espera de salidas
 
 Desde **Salidas**, abre **Lista de espera** en la salida correspondiente e inscribe al cliente con el número de pasajeros. El sistema muestra un aviso a Counter y Gerencia cuando hay cupos para el primer grupo que pueda atenderse, según el orden de inscripción. Desde **Ver grupos con cupo** se puede emitir la cotización. Los cupos se confirman al generar la reserva.
+
+## Avisos de reprogramación
+
+Al editar la fecha u hora de una salida, abre **Reprogramaciones** para ver las reservas que tenía confirmadas. Desde **Preparar mensaje** puedes editar el texto, copiarlo o abrirlo en WhatsApp. Registra la respuesta con **Marcar confirmada**. Un nuevo cambio vuelve a solicitar confirmación y conserva el historial anterior.

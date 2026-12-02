@@ -108,6 +108,9 @@
                                             <a href="{{ route('lista-espera.index', ['salida' => $s->id_salida]) }}" class="btn btn-outline-primary">
                                                 Lista de espera
                                             </a>
+                                            <a href="{{ route('reprogramaciones.index', ['salida' => $s->id_salida]) }}" class="btn btn-outline-secondary" aria-label="Reprogramaciones de la salida {{ $s->id_salida }}" title="Reprogramaciones">
+                                                <i class="bi bi-calendar2-week"></i>
+                                            </a>
                                             <button type="button" class="btn btn-outline-primary" title="Editar fecha, hora u observación" onclick='abrirModalEditar(@json($s))'>
                                                 <i class="bi bi-pencil-square"></i>
                                             </button>
