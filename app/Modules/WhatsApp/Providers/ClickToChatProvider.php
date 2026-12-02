@@ -13,6 +13,6 @@ class ClickToChatProvider implements WhatsAppProviderInterface
         $phone = (new WhatsAppPhoneNormalizer)->normalize($phone);
         WhatsAppText::validate($message);
 
-        return 'https://wa.me/'.$phone.'?text='.rawurlencode($message);
+        return 'https://api.whatsapp.com/send?phone='.rawurlencode($phone).'&text='.rawurlencode($message);
     }
 }

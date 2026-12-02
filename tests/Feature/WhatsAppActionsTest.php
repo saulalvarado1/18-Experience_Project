@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\Clientes\Models\Cliente;
+use App\Modules\WhatsApp\Contracts\WhatsAppProviderInterface;
 use App\Modules\WhatsApp\Models\WhatsAppActivityLog;
 use App\Modules\WhatsApp\Models\WhatsAppTemplate;
 use App\Modules\WhatsApp\Services\WhatsAppService;
@@ -128,9 +129,46 @@ class WhatsAppActionsTest extends WhatsAppTestCase
     public function test_diagnostico_es_ficticio_exclusivo_del_gerente_y_preserva_unicode(): void
     {
         $this->actingAs($this->userFor('COUNTER'))->get(route('whatsapp.preview', 'diagnostico'))->assertForbidden();
-        $this->actingAs($this->userFor('GERENTE'))->get(route('whatsapp.preview', 'diagnostico'))->assertOk()->assertSee('Coinciden exactamente')->assertSee('áéíóú ñ Ñ ¿ ¡')->assertSee('👋');
+        $this->actingAs($this->userFor('GERENTE'))->get(route('whatsapp.preview', 'diagnostico'))->assertOk()
+            ->assertSee('Coinciden exactamente')->assertSee('áéíóú ñ Ñ ¿ ¡')->assertSee('👋')
+            ->assertSee('https://api.whatsapp.com/send')->assertSee('U+FFFD: Ninguno')
+            ->assertSee('Saltos de línea: 13')->assertDontSee('51999999999');
         config(['whatsapp.test_mode' => false]);
         $this->get(route('whatsapp.preview', 'diagnostico'))->assertStatus(422);
+    }
+
+    public function test_location_oficial_conserva_el_mensaje_y_no_acepta_destino_del_navegador(): void
+    {
+        Http::preventStrayRequests();
+        $user = $this->userFor('GERENTE');
+        $preview = app(WhatsAppService::class)->prepare($user, 'diagnostico', null, null);
+        $response = $this->actingAs($user)->post(route('whatsapp.action', 'diagnostico'), [
+            'accion' => 'abrir', 'fingerprint' => $preview['fingerprint'], 'url' => 'https://evil.example',
+        ])->assertStatus(302)->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Cache-Control', 'no-store, private');
+        $location = $response->headers->get('Location');
+        $this->assertStringStartsWith('https://api.whatsapp.com/send?phone=51999999999&text=', $location);
+        parse_str(parse_url($location, PHP_URL_QUERY), $parameters);
+        $this->assertSame(['phone' => '51999999999', 'text' => $preview['message']], $parameters);
+        $this->assertStringNotContainsString('%25F0', $location);
+        $this->assertStringNotContainsString("\u{FFFD}", $parameters['text']);
+        $log = WhatsAppActivityLog::latest('id_actividad')->firstOrFail();
+        $this->assertSame('REDIRECCION_SOLICITADA', $log->accion);
+        $this->assertSame('********999', $log->destinatario);
+        $this->assertSame('REGISTRADO', $log->resultado);
+        $this->assertArrayNotHasKey('url', $log->getAttributes());
+        Http::assertNothingSent();
+    }
+
+    public function test_proveedor_no_autorizado_se_bloquea_antes_de_auditar_redireccion(): void
+    {
+        $this->mock(WhatsAppProviderInterface::class, function ($mock) {
+            $mock->shouldReceive('link')->once()->andReturn('https://evil.example/?phone=51999999999&text=Hola');
+        });
+        $this->actingAs($this->userFor('GERENTE'))->post(route('whatsapp.action', 'diagnostico'), [
+            'accion' => 'abrir', 'fingerprint' => str_repeat('a', 64),
+        ])->assertStatus(422)->assertHeaderMissing('Location');
+        $this->assertDatabaseMissing('whatsapp_actividad', ['accion' => 'REDIRECCION_SOLICITADA']);
+        $this->assertSame('FALLO_GENERACION', WhatsAppActivityLog::latest('id_actividad')->firstOrFail()->accion);
     }
 
     public function test_rutas_requieren_sesion_csrf_y_destinos_conocidos(): void

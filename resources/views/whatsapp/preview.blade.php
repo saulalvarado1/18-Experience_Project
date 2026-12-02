@@ -29,7 +29,17 @@
     <div class="col-lg-7"><div class="p-3 rounded" style="background:#e8eee8"><div class="bg-white rounded p-3 shadow-sm" style="white-space:pre-wrap;overflow-wrap:anywhere" id="wa-message">{{ $preview['message'] }}</div></div></div>
 </div>
 @if($preview['type'] === 'diagnostico')
-<details class="mt-3"><summary>Diagnóstico de codificación</summary><p>Mensaje original y decodificación de text una sola vez: {{ rawurldecode(explode('?text=', $preview['url'], 2)[1]) === $preview['message'] ? 'Coinciden exactamente' : 'No coinciden' }}.</p><p>Comprobar manualmente WhatsApp Web, Android e iOS sin enviar datos de clientes.</p></details>
+@php
+    $recovered = \App\Modules\WhatsApp\Services\WhatsAppLink::parameters($preview['url'])['text'];
+@endphp
+<details class="mt-3"><summary>Diagnóstico de codificación</summary>
+    <p>Destino autorizado: <strong>https://api.whatsapp.com/send</strong>. El número permanece enmascarado.</p>
+    <p>Mensaje original y parámetro text recuperado una sola vez: {{ $recovered === $preview['message'] ? 'Coinciden exactamente' : 'No coinciden' }}.</p>
+    <p>UTF-8 válido: {{ mb_check_encoding($recovered, 'UTF-8') ? 'Sí' : 'No' }}. Caracteres de reemplazo U+FFFD: {{ str_contains($recovered, "\u{FFFD}") ? 'Detectados' : 'Ninguno' }}. Saltos de línea: {{ substr_count($recovered, "\n") }}.</p>
+    <p>Parámetro text recuperado (datos ficticios):</p>
+    <pre class="text-wrap">{{ $recovered }}</pre>
+    <p>Comprobar manualmente WhatsApp Web, Android e iOS sin enviar datos de clientes.</p>
+</details>
 @endif
 <script>
 document.getElementById('wa-copy').addEventListener('click', async () => {

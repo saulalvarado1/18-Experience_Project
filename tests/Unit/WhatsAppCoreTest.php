@@ -40,8 +40,9 @@ class WhatsAppCoreTest extends TestCase
     {
         $message = "¡Hola! 👋 🏝️ 👩🏽‍💻 🌎\náéíóú ñ Ñ ¿ ¡\nTotal: S/ 450.00 · 50% & más + #";
         $url = (new ClickToChatProvider)->link('999999999', $message);
-        $this->assertStringStartsWith('https://wa.me/51999999999?text=', $url);
-        $this->assertSame($message, rawurldecode(explode('?text=', $url, 2)[1]));
+        $this->assertStringStartsWith('https://api.whatsapp.com/send?phone=51999999999&text=', $url);
+        parse_str(parse_url($url, PHP_URL_QUERY), $parameters);
+        $this->assertSame(['phone' => '51999999999', 'text' => $message], $parameters);
         $this->assertStringContainsString('%F0%9F%91%8B', $url);
         $this->assertStringNotContainsString('%25F0', $url);
     }

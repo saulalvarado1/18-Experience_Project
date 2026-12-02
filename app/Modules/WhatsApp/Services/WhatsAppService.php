@@ -32,6 +32,10 @@ class WhatsAppService
         }
         $phone = $this->recipients->resolve($user, $record, $settings);
         $url = $this->provider->link($phone, $message);
+        $parameters = WhatsAppLink::parameters($url);
+        if ($parameters['phone'] !== $phone || $parameters['text'] !== $message) {
+            throw new InvalidArgumentException('El enlace no conserva el destinatario o el mensaje original.');
+        }
 
         return ['type' => $type, 'entity' => $entity, 'id' => $id, 'message' => $message, 'phone' => $phone, 'masked' => (new WhatsAppPhoneNormalizer)->mask($phone), 'url' => $url, 'test' => $test,
             'client' => $values['nombre_cliente'] ?? 'Consulta turística', 'title' => $template?->nombre ?? 'Diagnóstico Unicode',
