@@ -19,11 +19,13 @@
         <h2 class="fw-bold text-dark mb-1">Pagos y validación</h2>
         <p class="text-muted mb-0">Recepción de pagos, verificación de comprobantes y validación contable para reservas.</p>
     </div>
+    @if($puedeRegistrar)
     <div>
         <button class="btn btn-success shadow-sm" data-bs-toggle="modal" data-bs-target="#modalRegistrarPago">
             <i class="bi bi-plus-circle me-1"></i> Registrar Pago
         </button>
     </div>
+    @endif
 </div>
 
 <div class="card border-0 shadow-sm mb-4">
@@ -107,7 +109,7 @@
                         @endif
                     </td>
                     <td>
-                        @if($p->ruta_comprobante)
+                        @if($p->tiene_comprobante || $p->ruta_comprobante)
                             <a href="{{ route('pagos.comprobante', $p->id_pago) }}" target="_blank" class="btn btn-sm btn-outline-info">
                                 <i class="bi bi-file-earmark-image"></i> Ver
                             </a>
@@ -167,35 +169,48 @@
     @endif
 </div>
 
-<!-- Modal Registrar Pago -->
-<div class="modal fade" id="modalRegistrarPago" tabindex="-1">
+@if($puedeRegistrar)
+<div class="modal fade" id="modalRegistrarPago" tabindex="-1" aria-labelledby="tituloRegistrarPago" aria-hidden="true">
     <div class="modal-dialog">
         <form method="POST" action="{{ route('pagos.store') }}" enctype="multipart/form-data">
             @csrf
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold"><i class="bi bi-cash-stack me-2 text-success"></i>Registrar Pago</h5>
+                    <h5 id="tituloRegistrarPago" class="modal-title fw-bold"><i class="bi bi-cash-stack me-2 text-success"></i>Registrar Pago</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Cotización Asociada <span class="text-danger">*</span></label>
-                        <select name="id_cotizacion" class="form-select" required>
+                        <label class="form-label fw-semibold" for="selectCotizacionPago">Cotización asociada <span class="text-danger">*</span></label>
+                        <select name="id_cotizacion" id="selectCotizacionPago" class="form-select" required>
                             <option value="">-- Seleccione Cotización --</option>
                             @foreach($cotizaciones as $cot)
-                            <option value="{{ $cot->id_cotizacion }}">
-                                {{ $cot->codigo }} — {{ $cot->cliente->persona->nombreCompleto() }} (Total: S/ {{ number_format($cot->total, 2) }})
+                            <option value="{{ $cot->id_cotizacion }}" @selected(old('id_cotizacion', $seleccion) == $cot->id_cotizacion)
+                                data-moneda="{{ $cot->moneda }}" data-total="{{ $cot->total }}"
+                                data-validado="{{ round((float) $cot->validado, 2) }}"
+                                data-saldo="{{ max(0, round((float) $cot->total - (float) $cot->validado, 2)) }}"
+                                data-maximo="{{ max(0, round((float) $cot->total - (float) $cot->comprometido, 2)) }}">
+                                {{ $cot->codigo }} — {{ $cot->cliente->persona->nombreCompleto() }}
                             </option>
                             @endforeach
                         </select>
+                        @error('id_cotizacion')<p class="text-danger small mb-0">{{ $message }}</p>@enderror
                     </div>
 
+                    <dl id="resumenCotizacionPago" class="row small rounded bg-light px-2 py-3 mx-0 d-none" aria-live="polite">
+                        <dt class="col-7">Total cotizado</dt><dd class="col-5 text-end" id="pagoCotizado"></dd>
+                        <dt class="col-7">Monto validado</dt><dd class="col-5 text-end" id="pagoValidado"></dd>
+                        <dt class="col-7">Saldo pendiente</dt><dd class="col-5 text-end" id="pagoPendiente"></dd>
+                        <dt class="col-7">Disponible para registrar</dt><dd class="col-5 text-end mb-0" id="pagoDisponible"></dd>
+                    </dl>
+                    <p class="small text-muted d-none" id="avisoSaldoPago" role="status"></p>
+
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Método de Pago <span class="text-danger">*</span></label>
+                        <label class="form-label fw-semibold" for="selectMetodoPago">Método de Pago <span class="text-danger">*</span></label>
                         <select name="id_metodo_pago" id="selectMetodoPago" class="form-select" required>
                             <option value="">-- Seleccione Método --</option>
                             @foreach($metodos as $m)
-                            <option value="{{ $m->id_metodo_pago }}" data-recargo="{{ $m->aplica_recargo ? $m->porcentaje_recargo : 0 }}" data-requiere="{{ $m->requiere_validacion ? 1 : 0 }}">
+                            <option value="{{ $m->id_metodo_pago }}" @selected(old('id_metodo_pago') == $m->id_metodo_pago) data-recargo="{{ $m->aplica_recargo ? $m->porcentaje_recargo : 0 }}" data-requiere="{{ $m->requiere_validacion ? 1 : 0 }}">
                                 {{ $m->nombre }} {{ $m->aplica_recargo ? '(Recargo: ' . $m->porcentaje_recargo . '%)' : '' }}
                             </option>
                             @endforeach
@@ -204,39 +219,44 @@
 
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Monto Base (S/) <span class="text-danger">*</span></label>
-                            <input type="number" step="0.01" min="0.01" name="monto_base" id="inputMontoBase" class="form-control" required>
+                            <label class="form-label fw-semibold" for="inputMontoBase">Monto base <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" name="monto_base" id="inputMontoBase" class="form-control" value="{{ old('monto_base') }}" required>
+                            @error('monto_base')<p class="text-danger small mb-0">{{ $message }}</p>@enderror
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Total con Recargo</label>
-                            <input type="text" id="inputMontoTotal" class="form-control bg-light fw-bold text-success" readonly value="S/ 0.00">
+                            <label class="form-label fw-semibold" for="inputMontoTotal">Total con recargo</label>
+                            <input type="text" id="inputMontoTotal" class="form-control bg-light fw-bold text-success" readonly value="0.00">
+                            <small id="montoRecargo" class="form-text"></small>
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">N.º Operación / Referencia <span class="text-danger d-none marca-requiere">*</span></label>
-                        <input type="text" name="numero_operacion" id="inputNumeroOperacion" class="form-control" placeholder="Ej: OP-987654321" maxlength="100">
+                        <label class="form-label fw-semibold" for="inputNumeroOperacion">N.º Operación / Referencia <span class="text-danger d-none marca-requiere">*</span></label>
+                        <input type="text" name="numero_operacion" id="inputNumeroOperacion" class="form-control" placeholder="Ej: OP-987654321" maxlength="100" value="{{ old('numero_operacion') }}">
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Comprobante / Voucher (Máx. 5MB) <span class="text-danger d-none marca-requiere">*</span></label>
+                        <label class="form-label fw-semibold" for="inputComprobante">Comprobante / Voucher (Máx. 5MB) <span class="text-danger d-none marca-requiere">*</span></label>
                         <input type="file" name="comprobante" id="inputComprobante" class="form-control" accept="image/jpeg,image/png,.pdf">
+                        @error('comprobante')<p class="text-danger small mb-0">{{ $message }}</p>@enderror
                         <div class="form-text d-none marca-requiere">Este método requiere validación de Contabilidad: adjunta el comprobante.</div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Observaciones</label>
-                        <textarea name="observacion" rows="2" class="form-control"></textarea>
+                        <label class="form-label fw-semibold" for="observacionPago">Observaciones</label>
+                        <textarea name="observacion" id="observacionPago" rows="2" class="form-control">{{ old('observacion') }}</textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-success"><i class="bi bi-save me-1"></i> Guardar Pago</button>
+                    <button type="submit" id="guardarPago" class="btn btn-success"><i class="bi bi-save me-1"></i> Guardar Pago</button>
                 </div>
             </div>
         </form>
     </div>
 </div>
+
+@endif
 
 <!-- Modal Rechazar Pago -->
 <div class="modal fade" id="modalRechazar" tabindex="-1">
@@ -317,33 +337,60 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    const selectMetodo = document.getElementById('selectMetodoPago');
-    const inputMonto = document.getElementById('inputMontoBase');
-    const inputTotal = document.getElementById('inputMontoTotal');
+    const modalRegistro = document.getElementById('modalRegistrarPago');
+    if (modalRegistro) {
+        const cotizacion = document.getElementById('selectCotizacionPago');
+        const metodo = document.getElementById('selectMetodoPago');
+        const monto = document.getElementById('inputMontoBase');
 
-    function actualizarTotal() {
-        const monto = parseFloat(inputMonto.value) || 0;
-        const opt = selectMetodo.options[selectMetodo.selectedIndex];
-        const recargoPct = opt ? (parseFloat(opt.getAttribute('data-recargo')) || 0) : 0;
-        const recargo = monto * (recargoPct / 100);
-        const total = monto + recargo;
-        inputTotal.value = `S/ ${total.toFixed(2)}`;
-    }
+        const monedaActual = () => cotizacion.selectedOptions[0]?.dataset.moneda || 'PEN';
+        const formatear = (valor) => monedaActual() + ' ' + (Number(valor) || 0).toFixed(2);
 
-    if (selectMetodo && inputMonto) {
-        selectMetodo.addEventListener('change', actualizarTotal);
-        inputMonto.addEventListener('input', actualizarTotal);
+        function actualizarTotal() {
+            const base = Number(monto.value) || 0;
+            const porcentaje = Number(metodo.selectedOptions[0]?.dataset.recargo) || 0;
+            const recargo = Math.round(base * porcentaje) / 100;
+            document.getElementById('inputMontoTotal').value = formatear(base + recargo);
+            document.getElementById('montoRecargo').textContent = 'Recargo ' + formatear(recargo);
+        }
 
-        // RN11 / CU18: n.º de operación y comprobante obligatorios si el método requiere validación
-        const sincronizarRequeridos = () => {
-            const opt = selectMetodo.options[selectMetodo.selectedIndex];
-            const requiere = opt && opt.dataset.requiere === '1';
+        function mostrarSaldo() {
+            const opcion = cotizacion.selectedOptions[0];
+            const elegida = Boolean(cotizacion.value);
+            const maximo = Number(opcion?.dataset.maximo) || 0;
+            const aviso = document.getElementById('avisoSaldoPago');
+
+            document.getElementById('resumenCotizacionPago').classList.toggle('d-none', !elegida);
+            document.getElementById('pagoCotizado').textContent = formatear(opcion?.dataset.total);
+            document.getElementById('pagoValidado').textContent = formatear(opcion?.dataset.validado);
+            document.getElementById('pagoPendiente').textContent = formatear(opcion?.dataset.saldo);
+            document.getElementById('pagoDisponible').textContent = formatear(maximo);
+            aviso.classList.toggle('d-none', !elegida || maximo > 0);
+            aviso.textContent = Number(opcion?.dataset.saldo) > 0
+                ? 'El saldo está cubierto por pagos pendientes de revisión.'
+                : 'El total ya está pagado.';
+            monto.max = elegida ? maximo : '';
+            document.getElementById('guardarPago').disabled = !elegida || maximo <= 0;
+            actualizarTotal();
+        }
+
+        function sincronizarMetodo() {
+            const requiere = metodo.selectedOptions[0]?.dataset.requiere === '1';
             document.getElementById('inputNumeroOperacion').required = requiere;
             document.getElementById('inputComprobante').required = requiere;
             document.querySelectorAll('.marca-requiere').forEach(el => el.classList.toggle('d-none', !requiere));
-        };
-        selectMetodo.addEventListener('change', sincronizarRequeridos);
-        sincronizarRequeridos();
+            actualizarTotal();
+        }
+
+        cotizacion.addEventListener('change', mostrarSaldo);
+        metodo.addEventListener('change', sincronizarMetodo);
+        monto.addEventListener('input', actualizarTotal);
+        mostrarSaldo();
+        sincronizarMetodo();
+
+        @if($abrirRegistro)
+            bootstrap.Modal.getOrCreateInstance(modalRegistro).show();
+        @endif
     }
 
     // Modal Rechazar

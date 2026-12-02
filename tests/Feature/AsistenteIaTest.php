@@ -19,6 +19,11 @@ class AsistenteIaTest extends TestCase
     {
         parent::setUp();
 
+        // Evitar llamadas externas a Gemini durante pruebas automatizadas (determinístico y rápido)
+        putenv('GEMINI_API_KEY=');
+        $_ENV['GEMINI_API_KEY'] = '';
+        config(['services.gemini.key' => null]);
+
         $this->usuario = Usuario::where('nombre_usuario', 'admin')->first();
         if (!$this->usuario) {
             $rol = Rol::firstOrCreate(['nombre' => 'GERENTE'], ['descripcion' => 'Administrador']);
@@ -150,6 +155,60 @@ class AsistenteIaTest extends TestCase
             $response = $this->actingAs($this->usuario)->get(route('cotizaciones.create', ['tour_id' => $tour->id_producto]));
             $response->assertStatus(200);
             $response->assertSee(strval($tour->id_producto));
+        }
+    }
+
+    public function test_vista_asistente_incluye_mapa_de_zonas_y_coordenadas(): void
+    {
+        $response = $this->actingAs($this->usuario)->get('/asistente-ia');
+
+        $response->assertStatus(200);
+        $response->assertSee('Mapa de Zonas Turísticas de Tacna');
+        $response->assertSee('mapa-zonas-tacna');
+        $response->assertSee('DESTINOS_GEO');
+    }
+
+    public function test_recomendacion_devuelve_destinos_ids_para_resaltar_en_mapa(): void
+    {
+        $response = $this->actingAs($this->usuario)->postJson('/asistente-ia/consultar', [
+            'mensaje' => 'Quiero visitar los petroglifos de Miculla con mi familia',
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonStructure(['exito', 'respuesta', 'tours', 'destinos', 'destinos_ids', 'motor']);
+        $this->assertNotEmpty($response->json('destinos_ids'));
+    }
+
+    public function test_catalogo_service_valida_y_guarda_geolocalizacion_opcional_de_destino(): void
+    {
+        $catalogo = app(\App\Modules\Catalogo\Services\CatalogoService::class);
+        $nombreTemp = 'Destino Geo Test ' . uniqid();
+
+        // Debe rechazar si solo se envía latitud sin longitud
+        $this->expectException(\InvalidArgumentException::class);
+        try {
+            $catalogo->crearDestino([
+                'nombre' => $nombreTemp,
+                'latitud' => '-17.850000',
+                'longitud' => '',
+            ], $this->usuario->id_usuario);
+        } finally {
+            // Verificar creación válida con coordenadas y radio
+            $creado = $catalogo->crearDestino([
+                'nombre' => $nombreTemp . '_ok',
+                'ubicacion' => 'Ite - Tacna',
+                'altitud_msnm' => 15,
+                'latitud' => '-17.893500',
+                'longitud' => '-70.961200',
+                'radio_zona_m' => 2200,
+            ], $this->usuario->id_usuario);
+
+            $this->assertEquals(-17.8935, $creado->latitud);
+            $this->assertEquals(-70.9612, $creado->longitud);
+            $this->assertEquals(2200, $creado->radio_zona_m);
+
+            // Limpiar registro de prueba
+            $creado->delete();
         }
     }
 }

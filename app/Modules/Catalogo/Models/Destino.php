@@ -18,12 +18,18 @@ class Destino extends Model
         'como_llegar',
         'temporada_recomendada',
         'recomendaciones',
+        'latitud',
+        'longitud',
+        'radio_zona_m',
         'activo',
     ];
 
     protected $casts = [
         'activo' => 'boolean',
         'altitud_msnm' => 'decimal:2',
+        'latitud' => 'float',
+        'longitud' => 'float',
+        'radio_zona_m' => 'integer',
     ];
 
     public function productos()

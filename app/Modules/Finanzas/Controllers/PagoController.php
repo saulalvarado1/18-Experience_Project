@@ -11,6 +11,7 @@ use App\Modules\Finanzas\Services\PagoService;
 use App\Modules\Ventas\Models\Cotizacion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Exception;
@@ -41,13 +42,33 @@ class PagoController extends Controller
         $metodos = MetodoPago::where('activo', true)
             ->where('nombre', '!=', config('services.pasarela.metodo_pago'))
             ->get();
-        $cotizaciones = Cotizacion::whereIn('estado', ['ACEPTADA', 'VIGENTE'])
-            ->with('cliente.persona')
-            ->orderBy('id_cotizacion', 'desc')
-            ->take(50)
-            ->get();
+        $puedeRegistrar = in_array(Auth::user()->rol?->nombre, ['GERENTE', 'COUNTER'], true);
+        $seleccion = (int) $request->query('registrar', 0);
+        $cotizaciones = collect();
 
-        return view('pagos.index', compact('pagos', 'metodos', 'cotizaciones', 'filtros'));
+        if ($puedeRegistrar) {
+            $cotizacionesPagables = Cotizacion::with('cliente.persona')
+                ->where(fn ($q) => $q->where('estado', 'ACEPTADA')
+                    ->orWhereHas('reserva', fn ($q) => $q->where('estado', 'CONFIRMADA')))
+                ->withSum(['pagos as validado' => fn ($q) => $q->where('estado', 'VALIDADO')],
+                    DB::raw('monto_base - monto_base_devuelto'))
+                ->withSum(['pagos as comprometido' => fn ($q) => $q->whereIn('estado', ['VALIDADO', 'PENDIENTE_VALIDACION'])],
+                    DB::raw('monto_base - monto_base_devuelto'));
+
+            $cotizaciones = (clone $cotizacionesPagables)->latest('id_cotizacion')->limit(50)->get();
+            if ($seleccion && !$cotizaciones->contains('id_cotizacion', $seleccion)) {
+                $cotizacion = $cotizacionesPagables->find($seleccion);
+                if ($cotizacion) {
+                    $cotizaciones->prepend($cotizacion);
+                }
+            }
+        }
+
+        $abrirRegistro = $puedeRegistrar && ($seleccion || $request->old('id_cotizacion'));
+
+        return view('pagos.index', compact(
+            'pagos', 'metodos', 'cotizaciones', 'filtros', 'puedeRegistrar', 'seleccion', 'abrirRegistro'
+        ));
     }
 
     public function store(Request $request)
@@ -72,7 +93,7 @@ class PagoController extends Controller
             $pago = $this->pagoService->registrar($validated, $comprobanteFile, Auth::id());
 
             return redirect()->route('pagos.index')
-                ->with('success', "Pago registrado exitosamente (Monto base: S/ {$pago->monto_base}, Total: S/ {$pago->monto_total_pagado}).");
+                ->with('success', "Pago registrado. Monto base: {$pago->moneda} {$pago->monto_base}. Total: {$pago->moneda} {$pago->monto_total_pagado}.");
         } catch (Exception $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
@@ -144,6 +165,18 @@ class PagoController extends Controller
     public function comprobante($id)
     {
         $pago = Pago::findOrFail($id);
+        $comprobante = DB::table('pago_comprobante')->where('id_pago', $pago->id_pago)
+            ->selectRaw("mime, encode(contenido, 'base64') as contenido")->first();
+
+        if ($comprobante) {
+            return response(base64_decode($comprobante->contenido), 200, [
+                'Content-Type' => $comprobante->mime,
+                'Content-Disposition' => 'inline',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
         $disk = Storage::disk('local')->exists($pago->ruta_comprobante ?? '') ? 'local' : 'public';
         if (!$pago->ruta_comprobante || !Storage::disk($disk)->exists($pago->ruta_comprobante)) {
             abort(404, 'Comprobante no encontrado.');

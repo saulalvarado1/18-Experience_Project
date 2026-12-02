@@ -43,7 +43,7 @@ class InterfazTest extends TestCase
         $cliente = Cliente::where('id_persona', $clienteUser->id_persona)->firstOrFail();
         $producto = ProductoTuristico::where('activo', true)->where('precio_base', '>', 0)->firstOrFail();
         $detalle = ['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 2];
-        if ($conSalida) {
+        if ($conSalida || $producto->tipo_producto === 'TOUR_LOCAL') {
             $detalle['id_salida'] = $this->salidaFutura($producto->id_producto)->id_salida;
         }
 

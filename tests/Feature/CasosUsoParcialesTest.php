@@ -157,6 +157,44 @@ class CasosUsoParcialesTest extends TestCase
 
     // ============================== CU12 ==============================
 
+    public function test_cu18_descuenta_pagos_pendientes_y_rechaza_un_centimo_de_exceso()
+    {
+        $cotizacion = $this->cotizacion();
+        $counter = $this->usuario('COUNTER');
+        $yape = MetodoPago::where('nombre', 'YAPE')->firstOrFail();
+        $efectivo = MetodoPago::where('nombre', 'EFECTIVO')->firstOrFail();
+        $comprobante = '%PDF-1.4 prueba CU18';
+        $datos = ['id_cotizacion' => $cotizacion->id_cotizacion, 'monto_base' => 10, 'id_metodo_pago' => $yape->id_metodo_pago];
+
+        $this->actingAs($counter)->post('/pagos', $datos + [
+            'numero_operacion' => 'OP-CU18',
+            'comprobante' => UploadedFile::fake()->createWithContent('voucher.pdf', $comprobante),
+        ])->assertSessionHas('success');
+        $pago = $cotizacion->pagos()->firstOrFail();
+        $this->assertDatabaseHas('pago_comprobante', ['id_pago' => $pago->id_pago]);
+        $this->get("/pagos/{$pago->id_pago}/comprobante")->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertContent($comprobante);
+        $this->get('/pagos?registrar=' . $cotizacion->id_cotizacion)->assertOk()
+            ->assertSee('Monto validado')->assertSee('Disponible para registrar');
+        $this->get('/cotizaciones')->assertOk()->assertSee(route('pagos.index', ['registrar' => $cotizacion->id_cotizacion]));
+
+        $saldo = round((float) $cotizacion->total - 10, 2);
+        $this->post('/pagos', [
+            'id_cotizacion' => $cotizacion->id_cotizacion,
+            'id_metodo_pago' => $efectivo->id_metodo_pago,
+            'monto_base' => $saldo + 0.01,
+        ])->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'Máximo registrable'));
+        $this->assertSame(1, $cotizacion->pagos()->count());
+
+        $this->post('/pagos', [
+            'id_cotizacion' => $cotizacion->id_cotizacion,
+            'id_metodo_pago' => $efectivo->id_metodo_pago,
+            'monto_base' => $saldo,
+        ])->assertSessionHas('success');
+
+        $this->actingAs($this->usuario('CONTABILIDAD'))->post('/pagos', $datos)->assertForbidden();
+    }
+
     public function test_cu12_edita_salida_y_valida_duplicidad_y_estado()
     {
         $salida = $this->salida();
@@ -180,6 +218,31 @@ class CasosUsoParcialesTest extends TestCase
     }
 
     // ============================== CU04 ==============================
+
+    public function test_cu12_cu13_cu14_rechazan_horarios_invalidos_y_cambios_de_salida_incorrectos()
+    {
+        $salida = $this->salida();
+        $this->actingAs($this->usuario('COUNTER'))->post('/salidas', [
+            'id_producto' => $salida->id_producto,
+            'fecha' => '2026-02-30',
+            'hora' => '08:00',
+            'capacidad' => 17,
+        ])->assertSessionHas('error', 'Formato de fecha u hora inválido.');
+
+        $this->post("/salidas/{$salida->id_salida}/capacidad", [
+            'nueva_capacidad' => $salida->capacidad, 'motivo' => 'Sin cambio',
+        ])->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'debe ser distinta'));
+
+        $this->post("/salidas/{$salida->id_salida}/capacidad", [
+            'nueva_capacidad' => $salida->capacidad + 1, 'motivo' => 'Nuevo vehículo',
+        ])->assertSessionHas('success');
+
+        $salida->update(['estado' => 'FINALIZADA']);
+        $this->post("/salidas/{$salida->id_salida}/cancelar", [
+            'motivo' => 'Prueba',
+        ])->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'FINALIZADA'));
+        $this->assertSame('FINALIZADA', $salida->fresh()->estado);
+    }
 
     public function test_cu04_busca_y_edita_usuarios()
     {
@@ -244,6 +307,28 @@ class CasosUsoParcialesTest extends TestCase
         $this->actingAs($counter)->post("/tours/{$tour->id_producto}/toggle")->assertSessionHas('success');
         $this->assertFalse((bool) $tour->fresh()->activo);
         $this->assertDatabaseHas('auditoria', ['accion' => 'DESACTIVAR_PRODUCTO', 'id_registro' => $tour->id_producto]);
+    }
+
+    public function test_cu09_aplica_los_mismos_rangos_al_crear_un_tour()
+    {
+        $datos = [
+            'codigo' => 'rf06-tour',
+            'nombre' => 'Tour de prueba RF06',
+            'tipo_producto' => 'TOUR_LOCAL',
+            'moneda' => 'PEN',
+            'precio_base' => 100,
+            'minimo_pasajeros' => 2,
+            'duracion_dias' => 1,
+        ];
+
+        $this->actingAs($this->usuario('COUNTER'))->post('/tours', $datos + ['porcentaje_reserva' => 120])
+            ->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'entre 1 y 100'));
+        $this->assertDatabaseMissing('producto_turistico', ['codigo' => 'RF06-TOUR']);
+
+        $this->post('/tours', array_replace($datos, ['duracion_dias' => 0, 'porcentaje_reserva' => 50]))
+            ->assertSessionHas('error');
+        $this->post('/tours', $datos + ['porcentaje_reserva' => 100])->assertSessionHas('success');
+        $this->assertDatabaseHas('producto_turistico', ['codigo' => 'RF06-TOUR', 'porcentaje_reserva' => 100]);
     }
 
     // ============================== CU15 ==============================
@@ -326,6 +411,45 @@ class CasosUsoParcialesTest extends TestCase
         $salida->update(['fecha' => now()->subDay()->toDateString(), 'capacidad' => 17]);
         $this->expectExceptionMessage('ya pasó');
         $svc->crear($datos, [['id_producto' => $salida->id_producto, 'id_salida' => $salida->id_salida, 'cantidad_pasajeros' => 1]], $counter);
+    }
+
+    public function test_cu15_exige_salida_local_y_conserva_el_monto_adicional_al_editar()
+    {
+        $salida = $this->salida();
+        $producto = $salida->producto;
+        $producto->update(['tipo_producto' => 'TOUR_LOCAL']);
+        $counter = $this->usuario('COUNTER');
+        $item = ['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 1, 'monto_adicional' => 12.5];
+        $datos = ['id_cliente' => Cliente::where('activo', true)->value('id_cliente')];
+
+        $this->actingAs($counter)->post('/cotizaciones', $datos + ['items' => [$item]])
+            ->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'Seleccione una salida'));
+
+        $this->post('/cotizaciones', $datos + ['items' => [$item + ['id_salida' => $salida->id_salida]]])
+            ->assertRedirect('/cotizaciones')->assertSessionHas('success');
+
+        $cotizacion = Cotizacion::latest('id_cotizacion')->firstOrFail();
+        $this->assertEquals($producto->precio_base + 12.5, $cotizacion->total);
+        $this->get("/cotizaciones/{$cotizacion->id_cotizacion}/editar")->assertOk()->assertSee('"monto_adicional":12.5', false);
+        $this->get("/cotizaciones/{$cotizacion->id_cotizacion}")->assertOk()->assertSee('12.50');
+        $this->get('/cotizaciones?desde=' . now()->toDateString() . '&hasta=' . now()->toDateString())
+            ->assertOk()->assertSee($cotizacion->codigo);
+        $this->get('/cotizaciones?hasta=' . now()->subDay()->toDateString())
+            ->assertOk()->assertDontSee($cotizacion->codigo);
+    }
+
+    public function test_cu17_rechaza_una_salida_cancelada_y_deja_editar_la_cotizacion()
+    {
+        $salida = $this->salida();
+        $cotizacion = $this->cotizacion($salida, aceptar: false);
+        $salida->update(['estado' => 'CANCELADA']);
+
+        $this->actingAs($this->usuario('COUNTER'))
+            ->post("/cotizaciones/{$cotizacion->id_cotizacion}/estado", ['estado' => 'ACEPTADA'])
+            ->assertSessionHas('error', fn ($mensaje) => str_contains($mensaje, 'disponibilidad suficiente'));
+
+        $this->assertSame('VIGENTE', $cotizacion->fresh()->estado);
+        $this->get("/cotizaciones/{$cotizacion->id_cotizacion}/editar")->assertOk();
     }
 
     // ============================== CU24 ==============================

@@ -57,7 +57,7 @@ class DevolucionPagoTest extends TestCase
         $producto = ProductoTuristico::where('activo', true)->where('precio_base', '>', 0)->firstOrFail();
 
         $detalle = ['id_producto' => $producto->id_producto, 'cantidad_pasajeros' => 1];
-        if ($conSalida) {
+        if ($conSalida || $producto->tipo_producto === 'TOUR_LOCAL') {
             $salida = $this->salidaFutura($producto->id_producto);
             $detalle['id_salida'] = $salida->id_salida;
         }

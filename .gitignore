@@ -6,6 +6,7 @@
 .env.*
 !.env.example
 !.env.docker.example
+/storage/app/private/backups/
 .phpactor.json
 .phpunit.result.cache
 /.fleet
