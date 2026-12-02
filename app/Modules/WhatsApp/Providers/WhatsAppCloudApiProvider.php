@@ -18,6 +18,11 @@ class WhatsAppCloudApiProvider implements WhatsAppCloudTransportInterface, Whats
         $this->unavailable();
     }
 
+    public function conversation(string $phone): string
+    {
+        $this->unavailable();
+    }
+
     public function sendApprovedTemplate(string $recipient, string $templateId, array $parameters, string $consentId, string $idempotencyKey): void
     {
         $this->unavailable();

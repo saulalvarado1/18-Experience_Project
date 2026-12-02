@@ -36,9 +36,13 @@ class WhatsAppService
         if ($parameters['phone'] !== $phone || $parameters['text'] !== $message) {
             throw new InvalidArgumentException('El enlace no conserva el destinatario o el mensaje original.');
         }
+        $conversationUrl = $this->provider->conversation($phone);
+        if (WhatsAppLink::parameters($conversationUrl, false)['phone'] !== $phone) {
+            throw new InvalidArgumentException('La conversación no conserva el destinatario autorizado.');
+        }
 
-        return ['type' => $type, 'entity' => $entity, 'id' => $id, 'message' => $message, 'phone' => $phone, 'masked' => (new WhatsAppPhoneNormalizer)->mask($phone), 'url' => $url, 'test' => $test,
+        return ['type' => $type, 'entity' => $entity, 'id' => $id, 'message' => $message, 'phone' => $phone, 'masked' => (new WhatsAppPhoneNormalizer)->mask($phone), 'url' => $url, 'conversation_url' => $conversationUrl, 'test' => $test,
             'client' => $values['nombre_cliente'] ?? 'Consulta turística', 'title' => $template?->nombre ?? 'Diagnóstico Unicode',
-            'fingerprint' => hash_hmac('sha256', $url, (string) config('app.key'))];
+            'fingerprint' => hash_hmac('sha256', $url."\n".$conversationUrl, (string) config('app.key'))];
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Modules\WhatsApp\Providers\ClickToChatProvider;
+use App\Modules\WhatsApp\Providers\WhatsAppCloudApiProvider;
 use App\Modules\WhatsApp\Services\WhatsAppLink;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -70,5 +71,26 @@ class WhatsAppTransportTest extends TestCase
     {
         $this->assertSame(['text' => 'Hola + 50% & ñ', 'phone' => '51999999999'],
             WhatsAppLink::parameters('https://api.whatsapp.com/send?text=Hola%20%2B%2050%25%20%26%20%C3%B1&phone=51999999999'));
+    }
+
+    public function test_conversacion_sin_mensaje_conserva_destino_oficial(): void
+    {
+        $url = (new ClickToChatProvider)->conversation('+51 999 999 999');
+        $this->assertSame('https://api.whatsapp.com/send?phone=51999999999', $url);
+        $this->assertSame(['phone' => '51999999999'], WhatsAppLink::parameters($url, false));
+        $this->expectException(InvalidArgumentException::class);
+        WhatsAppLink::parameters($url.'&text=Hola', false);
+    }
+
+    public function test_conversacion_sin_mensaje_rechaza_telefono_invalido(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new ClickToChatProvider)->conversation('https://evil.example');
+    }
+
+    public function test_cloud_no_permite_abrir_conversaciones(): void
+    {
+        $this->expectException(\LogicException::class);
+        (new WhatsAppCloudApiProvider)->conversation('51999999999');
     }
 }

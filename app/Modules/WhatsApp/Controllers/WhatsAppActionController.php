@@ -57,7 +57,7 @@ class WhatsAppActionController extends Controller
 
     public function action(Request $request, WhatsAppService $service, WhatsAppAudit $audit, string $type, ?string $entity = null, ?int $id = null)
     {
-        $data = $request->validate(['accion' => 'required|in:copiar,abrir', 'fingerprint' => 'required|string|size:64']);
+        $data = $request->validate(['accion' => 'required|in:copiar,abrir,conversacion', 'fingerprint' => 'required|string|size:64']);
         try {
             // Revalida permisos, estado y configuración en cada acción, sin confiar en el navegador.
             $preview = $service->prepare($request->user(), $type, $entity, $id);
@@ -67,7 +67,9 @@ class WhatsAppActionController extends Controller
                 return response()->json(['registrado' => true]);
             }
 
-            return redirect()->away($preview['url'])->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
+            $url = $data['accion'] === 'conversacion' ? $preview['conversation_url'] : $preview['url'];
+
+            return redirect()->away($url)->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
         } catch (InvalidArgumentException $e) {
             $audit->record($request->user(), 'FALLO_GENERACION', $type, $entity, $id);
             abort(422, $e->getMessage());

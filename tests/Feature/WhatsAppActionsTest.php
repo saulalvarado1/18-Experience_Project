@@ -179,6 +179,51 @@ class WhatsAppActionsTest extends WhatsAppTestCase
         $this->get(route('whatsapp.preview', 'desconocida'))->assertNotFound();
         $this->app->instance('env', 'production');
         $this->post(route('whatsapp.action', 'atencion'), ['accion' => 'abrir', 'fingerprint' => str_repeat('a', 64)])->assertStatus(419);
+        $this->post(route('whatsapp.action', 'atencion'), ['accion' => 'conversacion', 'fingerprint' => str_repeat('a', 64)])->assertStatus(419);
         $this->app->instance('env', 'testing');
+    }
+
+    public function test_apertura_sin_mensaje_es_firmada_revalida_permisos_y_audita_sin_envio(): void
+    {
+        Http::preventStrayRequests();
+        $quote = $this->quoteFor();
+        $user = $this->userFor('COUNTER');
+        $preview = app(WhatsAppService::class)->prepare($user, 'cotizacion', 'cotizacion', $quote->id_cotizacion);
+        $url = route('whatsapp.action', ['cotizacion', 'cotizacion', $quote->id_cotizacion]);
+        $data = ['accion' => 'conversacion', 'fingerprint' => $preview['fingerprint'], 'url' => 'https://evil.example', 'phone' => '34612345678', 'text' => 'Texto no autorizado'];
+        $this->actingAs($user)->get(route('whatsapp.preview', ['cotizacion', 'cotizacion', $quote->id_cotizacion]))
+            ->assertOk()->assertSee('Abrir conversación sin mensaje');
+        $this->post($url, $data)->assertRedirect('https://api.whatsapp.com/send?phone=51999999999')
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('Referrer-Policy', 'no-referrer');
+        $log = WhatsAppActivityLog::latest('id_actividad')->firstOrFail();
+        $this->assertSame('REDIRECCION_SOLICITADA', $log->accion);
+        $this->assertSame('********999', $log->destinatario);
+        $this->assertSame('VIGENTE', $quote->fresh()->estado);
+        $this->post($url, array_merge($data, ['fingerprint' => str_repeat('a', 64)]))->assertStatus(409);
+        $quote->update(['estado' => 'CANCELADA']);
+        $this->post($url, $data)->assertStatus(422);
+        $quote->update(['estado' => 'VIGENTE']);
+        $this->actingAs($this->userFor('CONTABILIDAD'))->post($url, $data)->assertForbidden();
+        Http::assertNothingSent();
+    }
+
+    public function test_apertura_publica_sin_mensaje_solo_usa_destino_tecnico(): void
+    {
+        $preview = app(WhatsAppService::class)->prepare(null, 'atencion', null, null);
+        $this->post(route('whatsapp.public.action'), ['accion' => 'conversacion', 'fingerprint' => $preview['fingerprint']])
+            ->assertRedirect('https://api.whatsapp.com/send?phone=51999999999');
+        $this->assertDatabaseHas('whatsapp_actividad', ['rol' => 'VISITANTE', 'accion' => 'REDIRECCION_SOLICITADA', 'destinatario' => '********999']);
+    }
+
+    public function test_bloquea_conversacion_de_proveedor_con_destino_diferente(): void
+    {
+        $this->mock(WhatsAppProviderInterface::class, function ($mock) {
+            $mock->shouldReceive('link')->once()->andReturnUsing(fn ($phone, $message) => 'https://api.whatsapp.com/send?phone='.$phone.'&text='.rawurlencode($message));
+            $mock->shouldReceive('conversation')->once()->andReturn('https://api.whatsapp.com/send?phone=34612345678');
+        });
+        $this->actingAs($this->userFor('GERENTE'))->post(route('whatsapp.action', 'diagnostico'), [
+            'accion' => 'conversacion', 'fingerprint' => str_repeat('a', 64),
+        ])->assertStatus(422)->assertHeaderMissing('Location');
+        $this->assertDatabaseMissing('whatsapp_actividad', ['accion' => 'REDIRECCION_SOLICITADA']);
     }
 }

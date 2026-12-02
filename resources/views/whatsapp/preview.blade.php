@@ -22,8 +22,10 @@
             <input type="hidden" name="fingerprint" value="{{ $preview['fingerprint'] }}">
             <button name="accion" value="abrir" class="btn btn-success mb-2">Abrir WhatsApp</button>
             <button type="button" id="wa-copy" class="btn btn-outline-primary mb-2">Copiar mensaje</button>
+            <button name="accion" value="conversacion" class="btn btn-outline-success mb-2">Abrir conversación sin mensaje</button>
         </form>
         <p id="wa-copy-result" class="small" aria-live="polite"></p>
+        <p class="small text-muted">Si tu navegador altera los emojis, copia el mensaje, abre la conversación sin mensaje y pégalo manualmente.</p>
         <a href="{{ route('dashboard') }}" class="btn btn-link">Volver al inicio</a>
     </div></div></div>
     <div class="col-lg-7"><div class="p-3 rounded" style="background:#e8eee8"><div class="bg-white rounded p-3 shadow-sm" style="white-space:pre-wrap;overflow-wrap:anywhere" id="wa-message">{{ $preview['message'] }}</div></div></div>
